@@ -9,7 +9,8 @@
     "test": "node --test test/*.test.js",
     "build": "npm run build:tiptap && npm run build:lousa",
     "build:tiptap": "esbuild src/tiptap-entry.js --bundle --format=esm --minify --target=es2022 --legal-comments=linked --outfile=public/vendor/tiptap.js",
-    "build:lousa": "node scripts/build-lousa.js"
+    "build:lousa": "node scripts/build-lousa.js",
+    "map": "node scripts/mapa.js"
   },
   "engines": {
     "node": ">=22.13"
