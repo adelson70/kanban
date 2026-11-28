@@ -125,27 +125,50 @@ Descrições e comentários enviados pelo MCP em texto simples viram texto rico:
 ## Arquitetura
 
 ```
-server.js          API HTTP (Express), esquema e migrações do SQLite, stream de tempo real
-auth.js            usuário único, senhas (scrypt), JWT, refresh token rotativo, token do MCP cifrado
-rich.js            validação e normalização do texto rico (JSON do Tiptap) no servidor
-mcp.js             servidor MCP (stdio, JSON-RPC 2.0) que usa a API HTTP
+server.js                 ponto de entrada: monta o app Express e cuida do ciclo de vida do processo
+server/
+  db.js                   abre o SQLite, esquema, migrações e transação
+  http.js                 erros (HttpError), validação de entrada, JSON com gzip, cabeçalhos de segurança
+  queries.js              consultas compartilhadas e formato dos cards (completo e resumo)
+  realtime.js             tempo real: emissor de eventos, buffer de retomada e stream SSE
+  auth.js                 usuário único, senhas (scrypt), JWT, refresh token rotativo, token do MCP cifrado
+  rich.js                 validação e normalização do texto rico (JSON do Tiptap)
+  routes/                 uma rota por recurso: projects, columns, cards (com subtarefas), comments
+mcp.js                    servidor MCP (stdio, JSON-RPC 2.0) que usa a API HTTP
 scripts/
-  usuario.js       cria ou troca o usuário
-  token-mcp.js     gera ou revoga o token do MCP
-public/            interface (servida como arquivos estáticos)
+  usuario.js              cria ou troca o usuário
+  token-mcp.js            gera ou revoga o token do MCP
+public/                   interface (arquivos estáticos, ES modules sem build)
   index.html
-  app.js           telas do domínio: projetos, quadro, cards, painel, arrastar, tempo real
-  ui.js            componentes base: diálogos, menus, select, calendário, toasts, tooltips
-  rich.js          editor e renderização do texto rico
-  drafts.js        rascunhos locais (localStorage)
-  styles.css       design system (tokens em :root) e animações
-src/tiptap-entry.js  ponto de entrada do pacote do Tiptap (npm run build)
-test/              testes de integração e de estresse
+  ui.js                   componentes base: diálogos, menus, select, calendário, toasts, tooltips
+  rich.js                 editor e renderização do texto rico
+  drafts.js               rascunhos locais (localStorage)
+  styles.css              design system (tokens em :root) e animações
+  app/                    telas do domínio
+    main.js               ponto de entrada: liga os módulos na ordem e abre a sessão
+    state.js              estado da tela, constantes e helpers de domínio
+    session.js            sessão (access token em memória, refresh em cookie) e cliente da API
+    motion.js             animações: FLIP, entradas e saídas, tarefa viajando entre colunas
+    sidebar.js            barra lateral e ícones do layout
+    projects.js           projetos: selecionar, criar, renomear, excluir
+    toolbar.js            busca, botão Novo e cabeçalho do projeto
+    board.js              quadro e colunas
+    card.js               cartão de tarefa, menu da tarefa e nova tarefa
+    panel.js              painel de detalhes da tarefa
+    dnd.js                arrastar e soltar (tarefas e colunas)
+    live.js               tempo real (SSE) e atualização periódica de reserva
+    login.js              login e saída
+src/tiptap-entry.js       ponto de entrada do pacote do Tiptap (npm run build)
+test/                     testes de integração e de estresse
 ```
 
-**Dados.** SQLite em modo WAL com chaves estrangeiras e exclusão em cascata: `projects` → `columns` → `cards` → `subtasks` e `comments`, mais `users`, `refresh_tokens` e `settings`. Migrações simples rodam na inicialização do `server.js`.
+**Backend.** `server.js` só monta as peças. As rotas recebem um contexto (`db`, `tx`, `repo` com as consultas, `live` para emitir eventos) e não conhecem umas às outras. Toda alteração emite o evento correspondente pelo `live.emit`.
 
-**Texto rico.** Descrições e comentários são guardados como JSON do Tiptap, validados no servidor (`rich.js`: só nós e marcas permitidos, links `http(s)`/`mailto`, limite de tamanho). Uma cópia em texto puro (`description_text`) alimenta a busca e o indicador de descrição.
+**Frontend.** Sem framework nem bundler: cada módulo de `public/app/` cuida de uma parte da tela e importa o que usa. O código que precisa rodar ao carregar fica em funções `init()`, chamadas pelo `main.js` em ordem fixa; assim os imports circulares entre módulos (o quadro desenha cards, o card redesenha o quadro) não dependem da ordem de avaliação.
+
+**Dados.** SQLite em modo WAL com chaves estrangeiras e exclusão em cascata: `projects` → `columns` → `cards` → `subtasks` e `comments`, mais `users`, `refresh_tokens` e `settings`. Migrações simples rodam na abertura do banco (`server/db.js`).
+
+**Texto rico.** Descrições e comentários são guardados como JSON do Tiptap, validados no servidor (`server/rich.js`: só nós e marcas permitidos, links `http(s)`/`mailto`, limite de tamanho). Uma cópia em texto puro (`description_text`) alimenta a busca e o indicador de descrição.
 
 **Imagem Docker.** Build em duas etapas: a primeira gera o pacote do Tiptap com esbuild; a final leva só o Express e os arquivos do app (`node:24-alpine`), com healthcheck em `/api/health`.
 
