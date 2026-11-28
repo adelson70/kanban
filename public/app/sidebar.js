@@ -40,7 +40,7 @@ export function renderSidebar() {
 // Liga o que precisa existir desde o carregamento (chamado pelo main.js, na ordem original)
 export function init() {
   setIcon('lousa-ico', 'whiteboard');
-  setIcon('recent-ico', 'history');
+  setIcon('recent-ico', 'folder');
   setIcon('recent-chev', 'chevron-down');
   setIcon('add-project-ico', 'plus');
   setIcon('menu-btn', 'menu');
