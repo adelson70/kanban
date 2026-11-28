@@ -11,6 +11,7 @@ import { projectRoutes } from './server/routes/projects.js';
 import { columnRoutes } from './server/routes/columns.js';
 import { cardRoutes } from './server/routes/cards.js';
 import { commentRoutes } from './server/routes/comments.js';
+import { whiteboardRoutes, WHITEBOARD_PATH } from './server/routes/whiteboard.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
@@ -22,7 +23,9 @@ const auth = createAuth({ db, secret: loadSecret(DATA_DIR), HttpError });
 const app = express();
 app.disable('x-powered-by');
 app.use(securityHeaders);
-app.use(express.json({ limit: '1mb' }));
+// a Lousa recebe a cena inteira (com imagens coladas) e tem limite próprio, na rota
+const json = express.json({ limit: '1mb' });
+app.use((req, res, next) => (req.path === WHITEBOARD_PATH ? next() : json(req, res, next)));
 app.use(express.static(path.resolve('public')));
 
 // Rotas públicas
@@ -40,6 +43,7 @@ projectRoutes(app, ctx);
 columnRoutes(app, ctx);
 cardRoutes(app, ctx);
 commentRoutes(app, ctx);
+whiteboardRoutes(app, ctx);
 
 app.use('/api', apiNotFound);
 app.use(errorHandler);

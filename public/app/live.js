@@ -10,6 +10,7 @@ import { loadBoard, renderBoard } from './board.js';
 import { activePanel } from './panel.js';
 import { dragCardId, dragColId } from './dnd.js';
 import { showLogin } from './login.js';
+import { lousaUpdated } from './whiteboard.js';
 
 // ---------- Tempo real (SSE): mudanças feitas em outras abas, outros aparelhos e pelo MCP
 // O stream é lido com fetch porque o EventSource não manda o header Authorization. Abas ocultas fecham a
@@ -132,6 +133,9 @@ export function applyLive(type, d) {
       loadProjects().then(() => loadBoard()).catch(() => {});
       return;
     }
+    case 'whiteboard.updated':
+      lousaUpdated();
+      return;
     default:
   }
   if (!state.board || d.project_id !== state.board.project.id) return; // evento de outro projeto

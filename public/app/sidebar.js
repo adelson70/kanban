@@ -2,6 +2,7 @@
 import { h, icon } from '../ui.js';
 import { $, appEl, state } from './state.js';
 import { newProject, selectProject } from './projects.js';
+import { isLousaOpen, openLousa } from './whiteboard.js';
 
 // ---------- Ícones estáticos do layout
 export function setIcon(id, name) { const el = document.getElementById(id); if (el) el.replaceChildren(icon(name)); }
@@ -20,9 +21,15 @@ export const openDrawer = () => appEl.classList.add('drawer-open');
 export const closeDrawer = () => appEl.classList.remove('drawer-open');
 export function renderSidebar() {
   const collapsed = appEl.classList.contains('collapsed');
+  const onLousa = isLousaOpen();
+  const lousaItem = $('#lousa-item');
+  lousaItem.classList.toggle('active', onLousa);
+  if (onLousa) lousaItem.setAttribute('aria-current', 'page'); else lousaItem.removeAttribute('aria-current');
+  if (collapsed) lousaItem.setAttribute('data-tip', 'Lousa'); else lousaItem.removeAttribute('data-tip');
+  const current = (p) => !onLousa && p.id === state.projectId;
   $('#projects').replaceChildren(...state.projects.map((p) => h('button', {
-    type: 'button', className: `project-item${p.id === state.projectId ? ' active' : ''}`, dataset: { projectId: p.id },
-    'aria-current': p.id === state.projectId ? 'page' : null,
+    type: 'button', className: `project-item${current(p) ? ' active' : ''}`, dataset: { projectId: p.id },
+    'aria-current': current(p) ? 'page' : null,
     'data-tip': collapsed ? p.name : null,
     onclick: () => { closeDrawer(); selectProject(p.id); },
   }, h('span', { className: 'project-badge', 'aria-hidden': 'true' }, p.name.trim()[0]?.toUpperCase() || '?'), h('span', { className: 'side-label' }, p.name))));
@@ -32,6 +39,7 @@ export function renderSidebar() {
 
 // Liga o que precisa existir desde o carregamento (chamado pelo main.js, na ordem original)
 export function init() {
+  setIcon('lousa-ico', 'whiteboard');
   setIcon('recent-ico', 'history');
   setIcon('recent-chev', 'chevron-down');
   setIcon('add-project-ico', 'plus');
@@ -52,5 +60,6 @@ export function init() {
   $('#sidebar-backdrop').addEventListener('click', closeDrawer);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && appEl.classList.contains('drawer-open')) closeDrawer(); });
   $('#add-project').addEventListener('click', () => newProject());
+  $('#lousa-item').addEventListener('click', () => { closeDrawer(); openLousa(); });
   setCollapsed(!!localStorage.getItem('kanban.collapsed'));
 }

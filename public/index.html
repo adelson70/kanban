@@ -19,6 +19,10 @@
       </div>
 
       <div class="side-section">
+        <button type="button" class="side-item" id="lousa-item"><span class="side-ico" id="lousa-ico"></span><span class="side-label">Lousa</span></button>
+      </div>
+
+      <div class="side-section">
         <button type="button" class="side-section-head" id="recent-toggle" aria-expanded="true" aria-controls="projects">
           <span class="side-ico" id="recent-ico"></span>
           <span class="side-label">Projetos</span>
@@ -34,7 +38,7 @@
       <header class="topbar">
         <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-label="Abrir menu"></button>
         <nav class="breadcrumb" aria-label="Você está em">
-          <span class="muted">Projetos</span>
+          <span class="muted" id="crumb-root">Projetos</span>
           <span class="crumb-sep" aria-hidden="true">/</span>
           <span id="crumb-project" class="crumb-current"></span>
         </nav>
@@ -62,6 +66,7 @@
 
       <div id="board-notice"></div>
       <main id="board" class="board" aria-label="Quadro" aria-busy="true"></main>
+      <main id="lousa" class="lousa" aria-label="Lousa" hidden></main>
     </div>
   </div>
   <script src="app/main.js" type="module"></script>

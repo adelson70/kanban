@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "build": "esbuild src/tiptap-entry.js --bundle --format=esm --minify --target=es2022 --legal-comments=linked --outfile=public/vendor/tiptap.js"
+    "build": "npm run build:tiptap && npm run build:lousa",
+    "build:tiptap": "esbuild src/tiptap-entry.js --bundle --format=esm --minify --target=es2022 --legal-comments=linked --outfile=public/vendor/tiptap.js",
+    "build:lousa": "node scripts/build-lousa.js"
   },
   "engines": {
     "node": ">=22.13"
@@ -16,10 +18,13 @@
     "express": "^5.1.0"
   },
   "devDependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "@tiptap/core": "^3.35.0",
     "@tiptap/extensions": "^3.35.0",
     "@tiptap/pm": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

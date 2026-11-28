@@ -6,6 +6,7 @@ import { renderSidebar } from './sidebar.js';
 import { renderHeader } from './toolbar.js';
 import { loadBoard } from './board.js';
 import { placeholder } from './dnd.js';
+import { closeLousa } from './whiteboard.js';
 
 // ---------- Projetos
 export async function loadProjects() {
@@ -14,6 +15,7 @@ export async function loadProjects() {
   renderSidebar();
 }
 export async function selectProject(id) {
+  closeLousa(); // escolher um projeto sai da Lousa e volta ao quadro
   if (id === state.projectId && state.board) return;
   state.projectId = id;
   localStorage.setItem('kanban.project', id);

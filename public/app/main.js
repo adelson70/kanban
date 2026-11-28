@@ -10,6 +10,7 @@ import { loginEl, showLogin, init as initLogin } from './login.js';
 import { init as initSidebar } from './sidebar.js';
 import { init as initToolbar } from './toolbar.js';
 import { init as initDnd } from './dnd.js';
+import { openLousa, init as initLousa } from './whiteboard.js';
 
 export async function startApp() {
   session.wasLogged = true;
@@ -20,6 +21,7 @@ export async function startApp() {
   connectLive();
   try {
     await loadProjects();
+    if (localStorage.getItem('kanban.view') === 'lousa' && !location.hash) openLousa(); // volta para onde estava
     await loadBoard();
     const m = location.hash.match(/^#card-(\d+)$/);
     if (m && findCard(Number(m[1])).card) openCard(Number(m[1]));
@@ -33,6 +35,7 @@ initSidebar();
 initProjects();
 initToolbar();
 initDnd();
+initLousa();
 initLive();
 initLogin();
 purgeDrafts();

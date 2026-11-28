@@ -1,9 +1,10 @@
-# Etapa 1: gera o pacote do Tiptap (public/vendor/tiptap.js) com esbuild
+# Etapa 1: gera os pacotes do Tiptap (public/vendor/tiptap.js) e da Lousa (public/vendor/excalidraw/) com esbuild
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY src ./src
+COPY scripts ./scripts
 COPY public ./public
 RUN npm run build
 

@@ -1,6 +1,6 @@
 // Topo (busca e botão Novo) e cabeçalho do projeto
 import { hasOpenLayer, icon, openMenu, toast } from '../ui.js';
-import { $, columns, state } from './state.js';
+import { $, appEl, columns, state } from './state.js';
 import { AuthError, api } from './session.js';
 import { flipCards } from './motion.js';
 import { newProject } from './projects.js';
@@ -27,9 +27,11 @@ export let searchTimer;
 // ---------- Cabeçalho do projeto
 export function renderHeader() {
   const p = state.board?.project;
+  const onLousa = appEl.classList.contains('view-lousa');
   $('#project-name').textContent = p?.name || '';
   $('#crumb-project').textContent = p?.name || '';
-  document.title = p ? `${p.name} · Kanban` : 'Kanban';
+  $('#crumb-root').textContent = onLousa ? 'Lousa' : 'Projetos';
+  document.title = onLousa ? 'Lousa · Kanban' : p ? `${p.name} · Kanban` : 'Kanban';
 }
 
 export function clearFilters() {
@@ -58,7 +60,7 @@ export function init() {
     searchEl.focus();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === '/' && !hasOpenLayer() && !e.target.matches('input, textarea, [contenteditable]')) { e.preventDefault(); searchEl.focus(); }
+    if (e.key === '/' && !hasOpenLayer() && !appEl.classList.contains('view-lousa') && !e.target.matches('input, textarea, [contenteditable]')) { e.preventDefault(); searchEl.focus(); }
   });
   $('#new-btn').addEventListener('click', (e) => openMenu(e.currentTarget, [
     { label: 'Nova tarefa', icon: 'list-checks', disabled: !columns().length, onSelect: () => newTaskDialog() },

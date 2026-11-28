@@ -29,6 +29,7 @@ Quadro kanban pessoal, auto-hospedado e leve: projetos, colunas e tarefas com su
 - **Busca** por título, descrição e subtarefas (atalho `/`).
 - **Rascunhos locais**: descrição e comentário não enviados ficam no navegador e voltam ao reabrir a tarefa.
 - **Tempo real**: mudanças feitas em outra aba, em outro aparelho ou pelo MCP aparecem na hora, com animação (ver [Tempo real](#tempo-real)).
+- **Lousa**: um whiteboard ([Excalidraw](https://excalidraw.com)) para esboçar ideias, sem vínculo com projetos ou tarefas. Fica acima de *Projetos* na barra lateral, salva sozinha e acompanha mudanças feitas em outra aba ou aparelho.
 - **Quadros grandes**: o quadro traz só o resumo das tarefas, compactado com gzip, e as colunas paginam a cada 100 cards.
 
 ## Início rápido (Docker)
@@ -58,7 +59,7 @@ Pré-requisito: Node.js **22.13 ou mais novo** (por causa do `node:sqlite`; o No
 
 ```sh
 npm ci
-npm run build          # gera public/vendor/tiptap.js (editor de texto rico)
+npm run build          # gera public/vendor/tiptap.js (texto rico) e public/vendor/excalidraw/ (Lousa)
 node scripts/usuario.js <usuario>
 npm start              # http://localhost:3000, dados em ./data
 ```
@@ -66,7 +67,7 @@ npm start              # http://localhost:3000, dados em ./data
 | Comando | O que faz |
 | --- | --- |
 | `npm start` | Sobe o servidor (`server.js`). |
-| `npm run build` | Empacota o Tiptap com esbuild em `public/vendor/tiptap.js`. Necessário uma vez e a cada atualização das dependências do Tiptap. |
+| `npm run build` | Empacota com esbuild o Tiptap (`public/vendor/tiptap.js`) e a Lousa: Excalidraw + React e fontes (`public/vendor/excalidraw/`, via `scripts/build-lousa.js`). Necessário uma vez e a cada atualização dessas dependências. |
 | `npm test` | Testes de integração (`node:test`), cada um com servidor e banco temporários. |
 
 ## Configuração
@@ -133,11 +134,12 @@ server/
   realtime.js             tempo real: emissor de eventos, buffer de retomada e stream SSE
   auth.js                 usuário único, senhas (scrypt), JWT, refresh token rotativo, token do MCP cifrado
   rich.js                 validação e normalização do texto rico (JSON do Tiptap)
-  routes/                 uma rota por recurso: projects, columns, cards (com subtarefas), comments
+  routes/                 uma rota por recurso: projects, columns, cards (com subtarefas), comments, whiteboard (Lousa)
 mcp.js                    servidor MCP (stdio, JSON-RPC 2.0) que usa a API HTTP
 scripts/
   usuario.js              cria ou troca o usuário
   token-mcp.js            gera ou revoga o token do MCP
+  build-lousa.js          gera o pacote da Lousa (npm run build)
 public/                   interface (arquivos estáticos, ES modules sem build)
   index.html
   ui.js                   componentes base: diálogos, menus, select, calendário, toasts, tooltips
@@ -157,20 +159,22 @@ public/                   interface (arquivos estáticos, ES modules sem build)
     panel.js              painel de detalhes da tarefa
     dnd.js                arrastar e soltar (tarefas e colunas)
     live.js               tempo real (SSE) e atualização periódica de reserva
+    whiteboard.js         Lousa: abre o Excalidraw (baixado só na primeira vez), salva e recebe mudanças
     login.js              login e saída
 src/tiptap-entry.js       ponto de entrada do pacote do Tiptap (npm run build)
+src/excalidraw-entry.js   ponto de entrada do pacote da Lousa (npm run build)
 test/                     testes de integração e de estresse
 ```
 
 **Backend.** `server.js` só monta as peças. As rotas recebem um contexto (`db`, `tx`, `repo` com as consultas, `live` para emitir eventos) e não conhecem umas às outras. Toda alteração emite o evento correspondente pelo `live.emit`.
 
-**Frontend.** Sem framework nem bundler: cada módulo de `public/app/` cuida de uma parte da tela e importa o que usa. O código que precisa rodar ao carregar fica em funções `init()`, chamadas pelo `main.js` em ordem fixa; assim os imports circulares entre módulos (o quadro desenha cards, o card redesenha o quadro) não dependem da ordem de avaliação.
+**Frontend.** Sem framework nem bundler: cada módulo de `public/app/` cuida de uma parte da tela e importa o que usa. O código que precisa rodar ao carregar fica em funções `init()`, chamadas pelo `main.js` em ordem fixa; assim os imports circulares entre módulos (o quadro desenha cards, o card redesenha o quadro) não dependem da ordem de avaliação. A exceção é a Lousa: o Excalidraw é um componente React, empacotado à parte e montado só dentro de `#lousa`.
 
-**Dados.** SQLite em modo WAL com chaves estrangeiras e exclusão em cascata: `projects` → `columns` → `cards` → `subtasks` e `comments`, mais `users`, `refresh_tokens` e `settings`. Migrações simples rodam na abertura do banco (`server/db.js`).
+**Dados.** SQLite em modo WAL com chaves estrangeiras e exclusão em cascata: `projects` → `columns` → `cards` → `subtasks` e `comments`, mais `users`, `refresh_tokens` e `settings`. A Lousa é uma linha só em `whiteboard`, com a cena inteira do Excalidraw em JSON (imagens coladas inclusas). Migrações simples rodam na abertura do banco (`server/db.js`).
 
 **Texto rico.** Descrições e comentários são guardados como JSON do Tiptap, validados no servidor (`server/rich.js`: só nós e marcas permitidos, links `http(s)`/`mailto`, limite de tamanho). Uma cópia em texto puro (`description_text`) alimenta a busca e o indicador de descrição.
 
-**Imagem Docker.** Build em duas etapas: a primeira gera o pacote do Tiptap com esbuild; a final leva só o Express e os arquivos do app (`node:24-alpine`), com healthcheck em `/api/health`.
+**Imagem Docker.** Build em duas etapas: a primeira gera os pacotes do Tiptap e da Lousa com esbuild; a final leva só o Express e os arquivos do app (`node:24-alpine`), com healthcheck em `/api/health`.
 
 ## Tempo real
 
@@ -212,6 +216,7 @@ Tudo em `/api` e em JSON. Fora as rotas de autenticação e o health, todas exig
 | `PATCH /subtasks/:id` · `DELETE /subtasks/:id` | `{ title?, done? }` e exclusão. |
 | `GET /cards/:id/comments` · `POST /cards/:id/comments` | Lista e cria (`{ body, author }`). |
 | `DELETE /comments/:id` | Exclui um comentário. |
+| `GET /whiteboard` · `PUT /whiteboard` | Lousa: lê e grava a cena (`{ scene: { elements, appState, files } }`, até 25 MB; as outras rotas aceitam até 1 MB). Gravar emite `whiteboard.updated`. |
 
 Erros voltam como `{ "error": "mensagem" }`, com status 400 (validação), 401, 404 ou 500.
 

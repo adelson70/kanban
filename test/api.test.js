@@ -357,3 +357,35 @@ test('tempo real: projetos e colunas viram eventos', async () => {
   assert.equal((await ev.next('project.deleted')).data.id, p.id);
   ev.close();
 });
+
+test('lousa: começa vazia, grava a cena inteira, valida e avisa pelo tempo real', async () => {
+  assert.equal((await req('GET', '/whiteboard', null, { auth: false })).status, 401);
+  assert.equal((await req('PUT', '/whiteboard', { scene: { elements: [] } }, { auth: false })).status, 401);
+  assert.deepEqual((await req('GET', '/whiteboard')).data, { scene: null, updated_at: null });
+
+  const ev = await openEvents();
+  await ev.next('hello');
+  const scene = {
+    elements: [{ id: 'a1', type: 'rectangle', x: 10, y: 20, width: 100, height: 50, version: 1 }],
+    appState: { viewBackgroundColor: '#ffffff' },
+    files: { f1: { id: 'f1', mimeType: 'image/png', dataURL: 'data:image/png;base64,AAAA' } },
+  };
+  const put = await req('PUT', '/whiteboard', { scene });
+  assert.equal(put.status, 200);
+  assert.match(put.data.updated_at, /^\d{4}-\d{2}-\d{2} /);
+  const e = await ev.next('whiteboard.updated');
+  assert.equal(e.data.updated_at, put.data.updated_at);
+  assert.deepEqual((await req('GET', '/whiteboard')).data.scene, scene);
+
+  // cena com imagem grande passa do limite geral de 1 MB, mas não do limite da lousa
+  const big = { elements: [], files: { f2: { id: 'f2', mimeType: 'image/png', dataURL: `data:image/png;base64,${'A'.repeat(2 * 1024 * 1024)}` } } };
+  assert.equal((await req('PUT', '/whiteboard', { scene: big })).status, 200);
+  assert.equal((await req('GET', '/whiteboard')).data.scene.files.f2.dataURL.length, big.files.f2.dataURL.length);
+
+  for (const body of [{}, { scene: [] }, { scene: { elements: {} } }, { scene: { elements: [], files: [] } }]) {
+    assert.equal((await req('PUT', '/whiteboard', body)).status, 400);
+  }
+  // as outras rotas continuam com o limite de 1 MB
+  assert.equal((await req('POST', '/projects', { name: 'x', pad: 'A'.repeat(2 * 1024 * 1024) })).status, 413);
+  ev.close();
+});

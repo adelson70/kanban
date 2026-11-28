@@ -50,6 +50,12 @@ export function openDb(dataDir) {
       done INTEGER NOT NULL DEFAULT 0,
       position INTEGER NOT NULL DEFAULT 0
     );
+    -- Lousa (Excalidraw): uma só, sem vínculo com projeto ou tarefa; a cena fica em JSON
+    CREATE TABLE IF NOT EXISTS whiteboard (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      scene TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE INDEX IF NOT EXISTS idx_cards_column ON cards(column_id, position);
     CREATE INDEX IF NOT EXISTS idx_comments_card ON comments(card_id);
     CREATE INDEX IF NOT EXISTS idx_subtasks_card ON subtasks(card_id, position);
