@@ -1,0 +1,15 @@
+#!/bin/sh
+# Pre-commit: regenera o MAP.md a partir do que vai ser commitado (o índice, não a árvore de trabalho)
+# e inclui no commit. Ativar uma vez por clone: git config core.hooksPath .githooks
+set -e
+git cat-file -e :scripts/mapa.js 2>/dev/null || exit 0 # sem gerador no índice, nada a fazer
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git checkout-index -a --prefix="$tmp/"
+node "$tmp/scripts/mapa.js" >/dev/null
+
+git update-index --add --cacheinfo 100644,"$(git hash-object -w "$tmp/MAP.md")",MAP.md
+
+# deixa o MAP.md da árvore de trabalho em dia com ela (pode incluir mudanças ainda não commitadas)
+node scripts/mapa.js >/dev/null

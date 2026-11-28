@@ -8,7 +8,7 @@ Kanban pessoal: Express 5 + SQLite nativo (`node:sqlite`) no backend, JavaScript
 2. **`README.md`**: funcionalidades, configuração (variáveis de ambiente), arquitetura, tempo real, API HTTP, segurança, testes, backup.
 3. O código, sempre lendo o trecho apontado. O mapa diz onde as coisas estão, não substitui ler antes de alterar.
 
-**Mantenha o mapa em dia:** depois de mexer em rotas, exports, eventos, ferramentas do MCP, tabelas ou arquivos, rode `npm run map` e inclua o `MAP.md` no commit. `npm test` falha (`test/mapa.test.js`) se ele estiver desatualizado. Se o mapa não reconhecer um padrão novo, ajuste o `scripts/mapa.js`; não edite o `MAP.md` à mão.
+**O mapa se mantém sozinho:** o hook `.githooks/pre-commit` regenera o `MAP.md` a partir do que vai ser commitado e o inclui em todo commit (ativo se `git config core.hooksPath` for `.githooks`; num clone novo, rode `git config core.hooksPath .githooks`). Durante o trabalho, `npm run map` atualiza o mapa antes do commit, e `npm test` falha (`test/mapa.test.js`) se ele estiver desatualizado. Se o mapa não reconhecer um padrão novo, ajuste o `scripts/mapa.js`; não edite o `MAP.md` à mão.
 
 ## Comandos
 

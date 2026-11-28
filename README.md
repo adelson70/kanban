@@ -62,6 +62,7 @@ npm ci
 npm run build          # gera public/vendor/tiptap.js (texto rico) e public/vendor/excalidraw/ (Lousa)
 node scripts/usuario.js <usuario>
 npm start              # http://localhost:3000, dados em ./data
+git config core.hooksPath .githooks   # ativa o hook que mantém o MAP.md em dia a cada commit
 ```
 
 | Comando | O que faz |
@@ -69,6 +70,7 @@ npm start              # http://localhost:3000, dados em ./data
 | `npm start` | Sobe o servidor (`server.js`). |
 | `npm run build` | Empacota com esbuild o Tiptap (`public/vendor/tiptap.js`) e a Lousa: Excalidraw + React e fontes (`public/vendor/excalidraw/`, via `scripts/build-lousa.js`). Necessário uma vez e a cada atualização dessas dependências. |
 | `npm test` | Testes de integração (`node:test`), cada um com servidor e banco temporários. |
+| `npm run map` | Regenera o `MAP.md` (mapa de rotas, eventos, ferramentas do MCP, tabelas e exports, gerado do código por `scripts/mapa.js`). O hook de pre-commit faz isso sozinho. |
 
 ## Configuração
 
