@@ -1,0 +1,13 @@
+services:
+  kanban:
+    build: .
+    image: kanban:latest
+    container_name: kanban
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false  # KANBAN_ENC_KEY: chave que cifra o token do MCP no banco
+    ports:
+      - "8090:3000"
+    volumes:
+      - ./data:/data

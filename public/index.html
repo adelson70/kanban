@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kanban</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='5' fill='%23172B63'/><path d='M7.5 7v8M12 7v5M16.5 7v10' stroke='white' stroke-width='2.2' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Navegação">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7.5 7v8M12 7v5M16.5 7v10"/></svg>
+        </span>
+        <span class="brand-name">Kanban</span>
+        <button type="button" class="icon-btn collapse-btn" id="collapse-btn" aria-label="Recolher barra lateral" data-tip="Recolher barra lateral"></button>
+      </div>
+
+      <div class="side-section">
+        <button type="button" class="side-section-head" id="recent-toggle" aria-expanded="true" aria-controls="projects">
+          <span class="side-ico" id="recent-ico"></span>
+          <span class="side-label">Projetos</span>
+          <span class="side-chev" id="recent-chev"></span>
+        </button>
+        <nav class="projects" id="projects" aria-label="Projetos"></nav>
+        <button type="button" class="side-add" id="add-project"><span class="side-ico" id="add-project-ico"></span><span class="side-label">Novo projeto</span></button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-label="Abrir menu"></button>
+        <nav class="breadcrumb" aria-label="Você está em">
+          <span class="muted">Projetos</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span id="crumb-project" class="crumb-current"></span>
+        </nav>
+        <div class="search" role="search">
+          <span id="search-ico"></span>
+          <input id="search" type="search" placeholder="Buscar tarefas" aria-label="Buscar tarefas" autocomplete="off">
+          <button type="button" class="icon-btn xs" id="search-clear" aria-label="Limpar busca" hidden></button>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn primary new-btn" id="new-btn" aria-haspopup="menu"></button>
+          <button type="button" class="icon-btn" id="logout-btn" aria-label="Sair" data-tip="Sair"></button>
+        </div>
+      </header>
+
+      <section class="project-head">
+        <div class="project-title">
+          <span class="project-icon" id="project-icon" aria-hidden="true"></span>
+          <h1 id="project-name" class="project-name"></h1>
+          <button type="button" class="icon-btn" id="rename-project" aria-label="Renomear projeto" data-tip="Renomear projeto"></button>
+          <button type="button" class="icon-btn" id="project-menu" aria-label="Mais ações do projeto" data-tip="Mais ações" aria-haspopup="menu"></button>
+        </div>
+        <div class="project-side">
+        </div>
+      </section>
+
+      <div id="board-notice"></div>
+      <main id="board" class="board" aria-label="Quadro" aria-busy="true"></main>
+    </div>
+  </div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
