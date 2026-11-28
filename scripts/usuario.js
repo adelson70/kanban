@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { setupAuthSchema, setUser } from '../auth.js';
+import { setupAuthSchema, setUser } from '../server/auth.js';
 
 const username = (process.argv[2] || '').trim();
 if (!/^[\w.@-]{3,60}$/.test(username)) {

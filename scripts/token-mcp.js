@@ -4,7 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { setupAuthSchema, setMcpToken } from '../auth.js';
+import { setupAuthSchema, setMcpToken } from '../server/auth.js';
 
 const dataDir = process.env.DATA_DIR || path.resolve('data');
 mkdirSync(dataDir, { recursive: true });

@@ -13,7 +13,8 @@ WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY server.js auth.js rich.js ./
+COPY server.js ./
+COPY server ./server
 COPY scripts ./scripts
 COPY --from=build /app/public ./public
 VOLUME /data
