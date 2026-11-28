@@ -29,7 +29,7 @@ Quadro kanban pessoal, auto-hospedado e leve: projetos, colunas e tarefas com su
 - **Busca** por título, descrição e subtarefas (atalho `/`).
 - **Rascunhos locais**: descrição e comentário não enviados ficam no navegador e voltam ao reabrir a tarefa.
 - **Tempo real**: mudanças feitas em outra aba, em outro aparelho ou pelo MCP aparecem na hora, com animação (ver [Tempo real](#tempo-real)).
-- **Lousa**: um whiteboard ([Excalidraw](https://excalidraw.com)) para esboçar ideias, sem vínculo com projetos ou tarefas. Fica acima de *Projetos* na barra lateral, salva sozinha e acompanha mudanças feitas em outra aba ou aparelho. O Claude também desenha nela pelo MCP, e quem estiver com a Lousa aberta vê os cursores dele trabalhando: formas crescendo, setas se estendendo e texto sendo digitado. Pedidos com vários elementos são divididos entre até quatro cursores, cada um com sua cor, que desenham ao mesmo tempo. Pelo MCP ele também muda a cor de fundo da tela e exporta a Lousa para um arquivo `.excalidraw`.
+- **Lousa**: um whiteboard ([Excalidraw](https://excalidraw.com)) para esboçar ideias, sem vínculo com projetos ou tarefas. Fica acima de *Projetos* na barra lateral, salva sozinha e acompanha mudanças feitas em outra aba ou aparelho. O Claude também desenha nela pelo MCP, e quem estiver com a Lousa aberta vê os cursores dele trabalhando: formas crescendo, setas se estendendo e texto sendo digitado. Cada elemento do pedido ganha seu próprio cursor, com sua cor, e todos desenham ao mesmo tempo. Pelo MCP ele também muda a cor de fundo da tela e exporta a Lousa para um arquivo `.excalidraw`.
 - **Quadros grandes**: o quadro traz só o resumo das tarefas, compactado com gzip, e as colunas paginam a cada 100 cards.
 
 ## Início rápido (Docker)
@@ -163,7 +163,7 @@ public/                   interface (arquivos estáticos, ES modules sem build)
     dnd.js                arrastar e soltar (tarefas e colunas)
     live.js               tempo real (SSE) e atualização periódica de reserva
     whiteboard.js         Lousa: abre o Excalidraw (baixado só na primeira vez), salva e recebe mudanças
-    lousa-agent.js        Lousa: encena as alterações do agente (MCP) com até quatro cursores "Claude"
+    lousa-agent.js        Lousa: encena as alterações do agente (MCP) com um cursor "Claude" por elemento
     login.js              login e saída
 src/tiptap-entry.js       ponto de entrada do pacote do Tiptap (npm run build)
 src/excalidraw-entry.js   ponto de entrada do pacote da Lousa (npm run build)

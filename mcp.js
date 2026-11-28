@@ -366,7 +366,7 @@ const tools = {
     run: async () => lousaText((await api('GET', '/whiteboard')).scene?.elements || []),
   },
   desenhar_na_lousa: {
-    description: 'Desenha na Lousa. Quem estiver com a Lousa aberta vê os cursores do Claude desenhando: pedidos com vários elementos são divididos entre até 4 cursores (cada um com sua cor), que trabalham ao mesmo tempo, primeiro formas e textos, depois as setas. '
+    description: 'Desenha na Lousa. Quem estiver com a Lousa aberta vê os cursores do Claude desenhando: cada elemento do pedido ganha seu próprio cursor (cada um com sua cor), e todos trabalham ao mesmo tempo, primeiro formas e textos, depois as setas. '
       + 'Formas (retangulo, elipse, losango) usam x, y (canto superior esquerdo), largura e altura (padrão 160×80) e aceitam texto como rótulo centralizado. '
       + 'texto: x, y e texto (\\n quebra linha). seta: de/para (id ou ref de forma/texto) liga e acompanha as formas; ou pontos [[x,y],...]. '
       + 'linha e desenho (traço livre): pontos absolutos. Use ref para ligar setas a formas criadas no mesmo pedido. Chame ver_lousa antes para não sobrepor.',

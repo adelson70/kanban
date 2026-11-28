@@ -1,11 +1,23 @@
 // Lousa: mostra o agente (MCP) trabalhando. Cada alteração dele chega pelo tempo real com os elementos finais;
 // aqui ela é encenada com cursores "Claude" do próprio Excalidraw (colaboradores remotos): vão até o lugar,
 // desenham a forma crescendo, a seta se estendendo, o texto sendo digitado, e somem depois de um tempo parados.
-// Pedidos com vários elementos são divididos entre até quatro cursores, que desenham ao mesmo tempo.
+// Pedidos com vários elementos ganham um cursor por elemento, todos desenhando ao mesmo tempo.
 // Nada disso entra no desfazer nem é salvo no meio: no fim fica a cena final e quem chamou salva.
 
-const CURSORS = [['Claude', '#D97757'], ['Claude 2', '#6A9BCC'], ['Claude 3', '#788C5D'], ['Claude 4', '#B0569B']]
-  .map(([username, c], i) => ({ id: i ? `claude-agent-${i + 1}` : 'claude-agent', username, color: { background: c, stroke: c } }));
+// Sem limite de cursores: os quatro primeiros têm cores fixas; os seguintes giram o matiz pelo ângulo áureo
+const COLORS = ['#D97757', '#6A9BCC', '#788C5D', '#B0569B'];
+const hsl = (h, s, l) => {
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
+const cursors = [];
+const cursor = (i) => {
+  if (!cursors[i]) {
+    const c = COLORS[i] || hsl((i * 137.508) % 360, 0.45, 0.55);
+    cursors[i] = { id: i ? `claude-agent-${i + 1}` : 'claude-agent', username: i ? `Claude ${i + 1}` : 'Claude', color: { background: c, stroke: c } };
+  }
+  return cursors[i];
+};
 const IDLE_MS = 2500;
 const CANCEL = Symbol('cancelado');
 
@@ -29,7 +41,7 @@ export async function loadFonts(elements) {
 }
 
 export function createAgentPlayer() {
-  const ptrs = new Map(); // posição de cada cursor (índice em CURSORS -> coordenadas da cena)
+  const ptrs = new Map(); // posição de cada cursor (índice do cursor -> coordenadas da cena)
   let hideTimer = null;
 
   // Cena final do evento: elementos tocados (restaurados e com o texto medido de verdade) e removidos
@@ -79,7 +91,7 @@ export function createAgentPlayer() {
   }
 
   const collaborators = () => new Map([...ptrs].map(([i, p]) => {
-    const c = CURSORS[i];
+    const c = cursor(i);
     return [c.id, { id: c.id, socketId: c.id, username: c.username, color: c.color, pointer: { x: p.x, y: p.y, tool: 'pointer' }, button: p.button || 'up' }];
   }));
 
@@ -136,7 +148,7 @@ export function createAgentPlayer() {
     };
     const point = (i, p) => { ptrs.set(i, p); draw(); };
     const moveTo = async (i, x, y) => {
-      if (!ptrs.has(i)) ptrs.set(i, { x: x - 140 + i * 60, y: y - 90 - i * 40 });
+      if (!ptrs.has(i)) ptrs.set(i, { x: x - 140 + (i % 6) * 60, y: y - 90 - (i % 6) * 40 });
       const from = { ...ptrs.get(i) };
       const ms = Math.min(700, Math.max(250, Math.hypot(x - from.x, y - from.y) * 0.9));
       await tween(ms, cancelled, (k) => point(i, { x: lerp(from.x, x, k), y: lerp(from.y, y, k) }));
@@ -145,10 +157,10 @@ export function createAgentPlayer() {
     const labelsOf = (el) => (el.boundElements || []).map((b) => b.type === 'text' && fin.get(b.id)).filter(Boolean);
     const isLabel = (e) => e.type === 'text' && e.containerId && fin.get(e.containerId);
 
-    // Divide os itens entre os cursores: cada um pega o próximo da fila quando termina o seu
+    // Um cursor por item, todos ao mesmo tempo
     async function crew(items, fn) {
       const queue = [...items];
-      const n = Math.min(CURSORS.length, queue.length);
+      const n = queue.length;
       await Promise.all(Array.from({ length: n }, async (_, i) => {
         try {
           while (queue.length) { if (cancelled()) throw CANCEL; await fn(i, queue.shift()); }

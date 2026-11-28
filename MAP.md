@@ -142,8 +142,8 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
   - `live:18`, `stopLive():19`, `connectLive():25`, `readLive():53`, `receiveLive():78`, `liveBusy():91`, `flushLive():96`, `resyncLive():104`, `projectItem:108`, `columnEl:109`, `applyLive():111`, `init():250`
 - **public/app/login.js** (86 linhas) — Tela de login e saída
   - `loginEl:11`, `showLogin():12`, `logout():70`, `init():82`
-- **public/app/lousa-agent.js** (272 linhas) — Lousa: mostra o agente (MCP) trabalhando. Cada alteração dele chega pelo tempo real com os elementos finais; aqui ela é encenada com cursores "Claude" do próprio Excalidraw (colaboradores remotos): vão até o lugar, desenham a forma crescendo, a seta se estendendo, o texto sendo digitado, e somem depois de um tempo parados. Pedidos com vários elementos são divididos entre até quatro cursores, que desenham ao mesmo tempo. Nada disso entra no desfazer nem é salvo no meio: no fim fica a cena final e quem chamou salva
-  - `loadFonts():22`, `createAgentPlayer():31`
+- **public/app/lousa-agent.js** (284 linhas) — Lousa: mostra o agente (MCP) trabalhando. Cada alteração dele chega pelo tempo real com os elementos finais; aqui ela é encenada com cursores "Claude" do próprio Excalidraw (colaboradores remotos): vão até o lugar, desenham a forma crescendo, a seta se estendendo, o texto sendo digitado, e somem depois de um tempo parados. Pedidos com vários elementos ganham um cursor por elemento, todos desenhando ao mesmo tempo. Nada disso entra no desfazer nem é salvo no meio: no fim fica a cena final e quem chamou salva
+  - `loadFonts():34`, `createAgentPlayer():43`
 - **public/app/main.js** (43 linhas) — Ponto de entrada da interface: liga os módulos na ordem e abre a sessão
   - `startApp():15`
 - **public/app/motion.js** (102 linhas) — Movimento: FLIP, entradas e saídas, tarefa viajando entre colunas
