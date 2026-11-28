@@ -159,8 +159,62 @@ async function cardText(cardId) {
   return out.join('\n');
 }
 
+// ---------- Lousa (Excalidraw): descrição em português <-> elementos da API
+const TIPOS = { retangulo: 'rectangle', elipse: 'ellipse', losango: 'diamond', texto: 'text', seta: 'arrow', linha: 'line', desenho: 'freedraw' };
+const TIPO_NOME = { ...Object.fromEntries(Object.entries(TIPOS).map(([k, v]) => [v, k])), image: 'imagem', frame: 'moldura' };
+const CORES = { preto: '#1e1e1e', cinza: '#868e96', vermelho: '#e03131', rosa: '#c2255c', roxo: '#6741d9', azul: '#1971c2', verde: '#2f9e44', amarelo: '#f59f00', laranja: '#f08c00', branco: '#ffffff', transparente: 'transparent' };
+const FUNDOS = { ...CORES, cinza: '#e9ecef', vermelho: '#ffc9c9', rosa: '#fcc2d7', roxo: '#d0bfff', azul: '#a5d8ff', verde: '#b2f2bb', amarelo: '#ffec99', laranja: '#ffd8a8' };
+const PREENCHIMENTOS = { solido: 'solid', hachurado: 'hachure', cruzado: 'cross-hatch', 'zigue-zague': 'zigzag' };
+const TRACOS = { solido: 'solid', tracejado: 'dashed', pontilhado: 'dotted' };
+const pick = (map, v, name) => {
+  if (v === undefined) return undefined;
+  const k = norm(v);
+  if (map[k]) return map[k];
+  if (map === CORES || map === FUNDOS) { if (/^#[0-9a-f]{3,8}$/i.test(String(v).trim())) return String(v).trim(); }
+  throw new Error(`${name} inválido: "${v}". Use ${Object.keys(map).join(', ')}${map === CORES || map === FUNDOS ? ' ou #rrggbb' : ''}`);
+};
+function toApi(e) {
+  const out = {
+    type: e.tipo !== undefined ? pick(TIPOS, e.tipo, 'tipo') : undefined,
+    id: e.id, ref: e.ref, x: e.x, y: e.y, width: e.largura, height: e.altura, text: e.texto, points: e.pontos,
+    start: e.de, end: e.para, fontSize: e.tamanho_fonte, strokeWidth: e.espessura,
+    strokeColor: pick(CORES, e.cor, 'cor'), backgroundColor: pick(FUNDOS, e.fundo, 'fundo'),
+    fillStyle: pick(PREENCHIMENTOS, e.preenchimento, 'preenchimento'), strokeStyle: pick(TRACOS, e.traco, 'traço'),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
+}
+const r0 = (n) => Math.round(n);
+function elementLine(e, byId) {
+  const label = (e.boundElements || []).map((b) => b.type === 'text' && byId.get(b.id)).find(Boolean);
+  const parts = [`${e.id} ${TIPO_NOME[e.type] || e.type}`];
+  if (e.type === 'arrow' || e.type === 'line' || e.type === 'freedraw') {
+    const last = e.points?.[e.points.length - 1] || [0, 0];
+    parts.push(`de (${r0(e.x)}, ${r0(e.y)}) até (${r0(e.x + last[0])}, ${r0(e.y + last[1])})`);
+    if (e.startBinding || e.endBinding) parts.push(`liga ${e.startBinding?.elementId || '—'} → ${e.endBinding?.elementId || '—'}`);
+  } else parts.push(`em (${r0(e.x)}, ${r0(e.y)}) ${r0(e.width)}×${r0(e.height)}`);
+  const t = e.type === 'text' ? e.text : label?.text;
+  if (t) parts.push(JSON.stringify(t));
+  if (e.strokeColor && e.strokeColor !== '#1e1e1e') parts.push(`cor ${e.strokeColor}`);
+  if (e.backgroundColor && e.backgroundColor !== 'transparent') parts.push(`fundo ${e.backgroundColor}`);
+  return `  ${parts.join(' | ')}`;
+}
+function lousaText(elements) {
+  const visible = elements.filter((e) => !e.isDeleted);
+  const byId = new Map(visible.map((e) => [e.id, e]));
+  const top = visible.filter((e) => !(e.type === 'text' && e.containerId && byId.has(e.containerId)));
+  if (!top.length) return 'Lousa vazia.';
+  const xs = top.flatMap((e) => [e.x, e.x + e.width]);
+  const ys = top.flatMap((e) => [e.y, e.y + e.height]);
+  return [
+    `Lousa: ${top.length} elemento(s). Área ocupada: x ${r0(Math.min(...xs))} a ${r0(Math.max(...xs))}, y ${r0(Math.min(...ys))} a ${r0(Math.max(...ys))}.`,
+    ...top.map((e) => elementLine(e, byId)),
+  ].join('\n');
+}
+const lousaIds = (r) => r.elements.filter((e) => !(e.type === 'text' && e.containerId))
+  .map((e) => `  ${e.id} ${TIPO_NOME[e.type] || e.type}${e.ref ? ` (ref ${e.ref})` : ''}`).join('\n');
+
 // ---------- Ferramentas
-const S = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
+const S =(properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const projeto = { type: ['string', 'integer'], description: 'Id ou nome do projeto' };
 const tarefaId = { type: 'integer', description: 'Id da tarefa (card)' };
 const descricao = { type: 'string', description: 'Texto simples. Linha em branco separa parágrafos; linhas com "- " viram lista; "## " vira título.' };
@@ -305,6 +359,72 @@ const tools = {
       return `Comentário #${c.id} adicionado à tarefa #${tarefa_id}.`;
     },
   },
+  ver_lousa: {
+    description: 'Mostra a Lousa (whiteboard Excalidraw): cada elemento com id, tipo, posição, tamanho, texto, cores e ligações das setas, e a área ocupada (para posicionar coisas novas sem sobrepor). Coordenadas em pixels; y cresce para baixo.',
+    inputSchema: S({}),
+    run: async () => lousaText((await api('GET', '/whiteboard')).scene?.elements || []),
+  },
+  desenhar_na_lousa: {
+    description: 'Desenha na Lousa. Quem estiver com a Lousa aberta vê o cursor do Claude desenhando cada elemento, na ordem enviada. '
+      + 'Formas (retangulo, elipse, losango) usam x, y (canto superior esquerdo), largura e altura (padrão 160×80) e aceitam texto como rótulo centralizado. '
+      + 'texto: x, y e texto (\\n quebra linha). seta: de/para (id ou ref de forma/texto) liga e acompanha as formas; ou pontos [[x,y],...]. '
+      + 'linha e desenho (traço livre): pontos absolutos. Use ref para ligar setas a formas criadas no mesmo pedido. Chame ver_lousa antes para não sobrepor.',
+    inputSchema: S({
+      elementos: {
+        type: 'array', minItems: 1, maxItems: 200,
+        items: S({
+          tipo: { type: 'string', enum: Object.keys(TIPOS) },
+          ref: { type: 'string', description: 'Nome provisório para usar em de/para neste mesmo pedido' },
+          x: { type: 'number' }, y: { type: 'number' }, largura: { type: 'number' }, altura: { type: 'number' },
+          texto: { type: 'string', description: 'Conteúdo do texto ou rótulo da forma/seta' },
+          pontos: { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, description: 'Pontos absolutos [[x,y],...] (seta, linha, desenho)' },
+          de: { type: 'string', description: 'Seta: id ou ref do elemento de origem' },
+          para: { type: 'string', description: 'Seta: id ou ref do elemento de destino' },
+          cor: { type: 'string', description: `Traço/texto: ${Object.keys(CORES).join(', ')} ou #rrggbb` },
+          fundo: { type: 'string', description: `Preenchimento: ${Object.keys(FUNDOS).join(', ')} (tons claros) ou #rrggbb` },
+          preenchimento: { type: 'string', enum: Object.keys(PREENCHIMENTOS) },
+          traco: { type: 'string', enum: Object.keys(TRACOS) },
+          espessura: { type: 'number', description: '1 fino, 2 normal, 4 grosso' },
+          tamanho_fonte: { type: 'number', description: 'Padrão 20' },
+        }, ['tipo']),
+      },
+    }, ['elementos']),
+    run: async ({ elementos }) => {
+      const r = await api('POST', '/whiteboard/elements', { elements: elementos.map(toApi) });
+      return `Desenhado na Lousa:\n${lousaIds(r)}`;
+    },
+  },
+  editar_lousa: {
+    description: 'Edita elementos da Lousa pelo id (veja ver_lousa): mover (x, y), redimensionar formas (largura, altura), trocar texto/rótulo ("" tira o rótulo de uma forma), cores, preenchimento, traço, espessura, tamanho_fonte ou pontos. Setas ligadas acompanham as formas movidas.',
+    inputSchema: S({
+      alteracoes: {
+        type: 'array', minItems: 1, maxItems: 200,
+        items: S({
+          id: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, largura: { type: 'number' }, altura: { type: 'number' },
+          texto: { type: 'string' }, cor: { type: 'string' }, fundo: { type: 'string' },
+          preenchimento: { type: 'string', enum: Object.keys(PREENCHIMENTOS) }, traco: { type: 'string', enum: Object.keys(TRACOS) },
+          espessura: { type: 'number' }, tamanho_fonte: { type: 'number' },
+          pontos: { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } },
+        }, ['id']),
+      },
+    }, ['alteracoes']),
+    run: async ({ alteracoes }) => {
+      const r = await api('PATCH', '/whiteboard/elements', { changes: alteracoes.map(toApi) });
+      return `Lousa atualizada (${r.elements.length} elemento(s) alterado(s)${r.removed.length ? `, ${r.removed.length} removido(s)` : ''}).`;
+    },
+  },
+  apagar_da_lousa: {
+    description: 'Apaga elementos da Lousa pelo id (o rótulo vai junto; setas ligadas ficam soltas). tudo: true limpa a Lousa inteira.',
+    inputSchema: S({ ids: { type: 'array', items: { type: 'string' } }, tudo: { type: 'boolean' } }),
+    run: async ({ ids, tudo }) => {
+      let list = ids || [];
+      if (tudo) list = ((await api('GET', '/whiteboard')).scene?.elements || []).filter((e) => !e.isDeleted).map((e) => e.id);
+      if (!list.length && tudo) return 'A Lousa já está vazia.';
+      if (!list.length) throw new Error('informe ids ou tudo: true');
+      const r = await api('DELETE', '/whiteboard/elements', { ids: list });
+      return `${r.removed.length} elemento(s) apagado(s) da Lousa.`;
+    },
+  },
 };
 
 // ---------- Protocolo MCP (stdio: uma mensagem JSON por linha)
@@ -321,7 +441,7 @@ async function handle(msg) {
         protocolVersion: v,
         capabilities: { tools: {} },
         serverInfo: { name: 'kanban', version: '1.0.0' },
-        instructions: 'Kanban pessoal do usuário: projetos > colunas (A fazer, Em andamento, Em revisão, Concluído) > tarefas (cards) com subtarefas e comentários. Use listar_projetos e ver_quadro para achar ids.',
+        instructions: 'Kanban pessoal do usuário: projetos > colunas (A fazer, Em andamento, Em revisão, Concluído) > tarefas (cards) com subtarefas e comentários. Use listar_projetos e ver_quadro para achar ids. Há também a Lousa (whiteboard), independente dos projetos: ver_lousa, desenhar_na_lousa, editar_lousa e apagar_da_lousa.',
       } });
     }
     if (method === 'ping') return send({ id, result: {} });

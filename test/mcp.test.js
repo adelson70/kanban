@@ -63,7 +63,7 @@ test('initialize e tools/list', async () => {
   assert.equal(init.result.serverInfo.name, 'kanban');
   mcp.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
   const names = (await rpc('tools/list')).result.tools.map((t) => t.name);
-  for (const n of ['listar_projetos', 'ver_quadro', 'ver_tarefa', 'criar_projeto', 'criar_tarefa', 'editar_tarefa', 'mover_tarefa', 'comentar', 'editar_subtarefa']) assert.ok(names.includes(n), n);
+  for (const n of ['listar_projetos', 'ver_quadro', 'ver_tarefa', 'criar_projeto', 'criar_tarefa', 'editar_tarefa', 'mover_tarefa', 'comentar', 'editar_subtarefa', 'ver_lousa', 'desenhar_na_lousa', 'editar_lousa', 'apagar_da_lousa']) assert.ok(names.includes(n), n);
   assert.equal((await rpc('metodo/inexistente')).error.code, -32601);
 });
 
@@ -110,6 +110,43 @@ test('erros voltam como isError com mensagem útil', async () => {
   assert.ok(r2.isError);
   assert.match(r2.text, /não encontrado/);
   assert.ok((await call('criar_tarefa', { projeto: 'Projeto MCP', titulo: 'x', prioridade: 'urgente' })).isError);
+});
+
+test('lousa: desenha, liga setas, edita, apaga', async () => {
+  assert.equal(await ok('ver_lousa'), 'Lousa vazia.');
+  const r = await ok('desenhar_na_lousa', { elementos: [
+    { tipo: 'retangulo', ref: 'a', x: 0, y: 0, largura: 200, altura: 100, texto: 'Ideia', fundo: 'azul' },
+    { tipo: 'elipse', ref: 'b', x: 400, y: 0, texto: 'Resultado', cor: 'verde' },
+    { tipo: 'seta', de: 'a', para: 'b', texto: 'leva a' },
+    { tipo: 'texto', x: 0, y: 200, texto: 'nota solta' },
+    { tipo: 'desenho', pontos: [[0, 300], [10, 310], [20, 305]] },
+  ] });
+  const ids = Object.fromEntries([...r.matchAll(/^ {2}(\S+) (\S+)(?: \(ref (\w+)\))?$/gm)].map((m) => [m[3] || m[2], m[1]]));
+  assert.ok(ids.a && ids.b && ids.seta && ids.texto && ids.desenho, r);
+  let v = await ok('ver_lousa');
+  assert.match(v, /5 elemento\(s\)/); // rótulos aparecem dentro das formas, não à parte
+  assert.match(v, new RegExp(`${ids.a} retangulo \\| em \\(0, 0\\) 200×100 \\| "Ideia" \\| fundo #a5d8ff`));
+  assert.match(v, new RegExp(`${ids.seta} seta \\| de \\(206, 47\\) até \\(394, 42\\) \\| liga ${ids.a} → ${ids.b} \\| "leva a"`));
+
+  // mover a elipse arrasta a ponta da seta
+  await ok('editar_lousa', { alteracoes: [{ id: ids.b, x: 400, y: 300 }, { id: ids.a, texto: 'Ideia nova', cor: '#e03131' }] });
+  v = await ok('ver_lousa');
+  assert.match(v, new RegExp(`${ids.b} elipse \\| em \\(400, 300\\)`));
+  assert.match(v, /"Ideia nova" \| cor #e03131/);
+  const [, endY] = new RegExp(`${ids.seta} seta \\| de \\(\\d+, \\d+\\) até \\(\\d+, (\\d+)\\)`).exec(v);
+  assert.ok(Number(endY) > 250, v); // a ponta foi junto com a elipse
+
+  const bad = await call('desenhar_na_lousa', { elementos: [{ tipo: 'retangulo', x: 0, y: 0, fundo: 'furta-cor' }] });
+  assert.ok(bad.isError);
+  assert.match(bad.text, /fundo inválido/);
+  assert.ok((await call('editar_lousa', { alteracoes: [{ id: 'nao-existe', x: 1 }] })).isError);
+
+  // apagar a forma solta a seta (ela fica)
+  assert.match(await ok('apagar_da_lousa', { ids: [ids.a] }), /2 elemento\(s\) apagado/); // forma + rótulo
+  v = await ok('ver_lousa');
+  assert.match(v, new RegExp(`${ids.seta} seta .* liga — → ${ids.b}`));
+  assert.match(await ok('apagar_da_lousa', { tudo: true }), /apagado/);
+  assert.equal(await ok('ver_lousa'), 'Lousa vazia.');
 });
 
 test('token: fica cifrado no banco, sobrevive à troca de senha e pode ser revogado', async () => {

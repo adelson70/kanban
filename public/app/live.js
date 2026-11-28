@@ -10,7 +10,7 @@ import { loadBoard, renderBoard } from './board.js';
 import { activePanel } from './panel.js';
 import { dragCardId, dragColId } from './dnd.js';
 import { showLogin } from './login.js';
-import { lousaUpdated } from './whiteboard.js';
+import { lousaAgent, lousaUpdated } from './whiteboard.js';
 
 // ---------- Tempo real (SSE): mudanças feitas em outras abas, outros aparelhos e pelo MCP
 // O stream é lido com fetch porque o EventSource não manda o header Authorization. Abas ocultas fecham a
@@ -103,6 +103,7 @@ export function flushLive() {
 }
 export function resyncLive() {
   loadProjects().then(() => loadBoard({ silent: true })).then(() => activePanel?.sync({ comments: true })).catch(() => {});
+  lousaUpdated();
 }
 export const projectItem = (id) => $(`#projects .project-item[data-project-id="${id}"]`);
 export const columnEl = (id) => boardEl.querySelector(`.column[data-col-id="${id}"]`);
@@ -135,6 +136,9 @@ export function applyLive(type, d) {
     }
     case 'whiteboard.updated':
       lousaUpdated();
+      return;
+    case 'whiteboard.agent':
+      lousaAgent(d);
       return;
     default:
   }

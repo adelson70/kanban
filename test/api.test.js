@@ -361,7 +361,9 @@ test('tempo real: projetos e colunas viram eventos', async () => {
 test('lousa: começa vazia, grava a cena inteira, valida e avisa pelo tempo real', async () => {
   assert.equal((await req('GET', '/whiteboard', null, { auth: false })).status, 401);
   assert.equal((await req('PUT', '/whiteboard', { scene: { elements: [] } }, { auth: false })).status, 401);
-  assert.deepEqual((await req('GET', '/whiteboard')).data, { scene: null, updated_at: null });
+  const empty = (await req('GET', '/whiteboard')).data;
+  assert.deepEqual({ ...empty, rev: 0 }, { scene: null, updated_at: null, rev: 0 });
+  assert.ok(Number.isInteger(empty.rev));
 
   const ev = await openEvents();
   await ev.next('hello');
@@ -387,5 +389,54 @@ test('lousa: começa vazia, grava a cena inteira, valida e avisa pelo tempo real
   }
   // as outras rotas continuam com o limite de 1 MB
   assert.equal((await req('POST', '/projects', { name: 'x', pad: 'A'.repeat(2 * 1024 * 1024) })).status, 413);
+  ev.close();
+});
+
+test('lousa: elementos do agente avisam pelo tempo real e barram salvamento desatualizado', async () => {
+  const ev = await openEvents();
+  await ev.next('hello');
+  const { rev: base } = (await req('PUT', '/whiteboard', { scene: { elements: [] } })).data;
+  await ev.next('whiteboard.updated');
+
+  const add = await req('POST', '/whiteboard/elements', { elements: [
+    { type: 'rectangle', ref: 'a', x: 0, y: 0, width: 100, height: 50, text: 'oi' },
+    { type: 'diamond', ref: 'b', x: 300, y: 0 },
+    { type: 'arrow', start: 'a', end: 'b' },
+  ] });
+  assert.equal(add.status, 200);
+  assert.ok(add.data.rev > base);
+  const [rect, label, , arrow] = add.data.elements;
+  assert.equal(rect.ref, 'a');
+  assert.equal(label.containerId, rect.id);
+  assert.deepEqual(arrow.startBinding.elementId, rect.id);
+  assert.deepEqual(rect.boundElements.map((b) => b.type), ['text', 'arrow']);
+  const e = await ev.next('whiteboard.agent');
+  assert.equal(e.data.action, 'add');
+  assert.equal(e.data.rev, add.data.rev);
+  assert.equal(e.data.elements.length, 4);
+
+  // o navegador que salvaria a cena antiga (sem o que o agente fez) recebe 409; com a revisão nova, passa
+  assert.equal((await req('PUT', '/whiteboard', { scene: { elements: [] }, base })).status, 409);
+  const scene = (await req('GET', '/whiteboard')).data;
+  assert.equal(scene.rev, add.data.rev);
+  assert.equal(scene.scene.elements.length, 4);
+
+  const upd = await req('PATCH', '/whiteboard/elements', { changes: [{ id: rect.id, x: 0, y: 200 }] });
+  assert.equal(upd.status, 200);
+  const moved = upd.data.elements.find((x) => x.id === arrow.id);
+  assert.ok(moved.y > 50 && moved.version > arrow.version, 'a seta acompanha a forma');
+  assert.equal((await ev.next('whiteboard.agent')).data.action, 'update');
+
+  const del = await req('DELETE', '/whiteboard/elements', { ids: [rect.id] });
+  assert.deepEqual(del.data.removed.sort(), [rect.id, label.id].sort());
+  assert.equal(del.data.elements.find((x) => x.id === arrow.id).startBinding, null);
+  assert.equal((await ev.next('whiteboard.agent')).data.action, 'delete');
+
+  for (const [method, body] of [
+    ['POST', { elements: [] }], ['POST', { elements: [{ type: 'star', x: 0, y: 0 }] }], ['POST', { elements: [{ type: 'rectangle', x: 'a', y: 0 }] }],
+    ['POST', { elements: [{ type: 'arrow', start: 'nada', end: 'nada' }] }], ['POST', { elements: [{ type: 'rectangle', x: 0, y: 0, strokeColor: 'red' }] }],
+    ['PATCH', { changes: [{ id: 'nada', x: 1 }] }], ['DELETE', { ids: ['nada'] }],
+  ]) assert.equal((await req(method, '/whiteboard/elements', body)).status, 400, JSON.stringify(body));
+  assert.equal((await req('POST', '/whiteboard/elements', { elements: [{ type: 'text', x: 0, y: 0, text: 'x' }] }, { auth: false })).status, 401);
   ev.close();
 });

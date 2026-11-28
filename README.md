@@ -29,7 +29,7 @@ Quadro kanban pessoal, auto-hospedado e leve: projetos, colunas e tarefas com su
 - **Busca** por título, descrição e subtarefas (atalho `/`).
 - **Rascunhos locais**: descrição e comentário não enviados ficam no navegador e voltam ao reabrir a tarefa.
 - **Tempo real**: mudanças feitas em outra aba, em outro aparelho ou pelo MCP aparecem na hora, com animação (ver [Tempo real](#tempo-real)).
-- **Lousa**: um whiteboard ([Excalidraw](https://excalidraw.com)) para esboçar ideias, sem vínculo com projetos ou tarefas. Fica acima de *Projetos* na barra lateral, salva sozinha e acompanha mudanças feitas em outra aba ou aparelho.
+- **Lousa**: um whiteboard ([Excalidraw](https://excalidraw.com)) para esboçar ideias, sem vínculo com projetos ou tarefas. Fica acima de *Projetos* na barra lateral, salva sozinha e acompanha mudanças feitas em outra aba ou aparelho. O Claude também desenha nela pelo MCP, e quem estiver com a Lousa aberta vê o cursor dele trabalhando: formas crescendo, setas se estendendo e texto sendo digitado.
 - **Quadros grandes**: o quadro traz só o resumo das tarefas, compactado com gzip, e as colunas paginam a cada 100 cards.
 
 ## Início rápido (Docker)
@@ -136,6 +136,7 @@ server/
   realtime.js             tempo real: emissor de eventos, buffer de retomada e stream SSE
   auth.js                 usuário único, senhas (scrypt), JWT, refresh token rotativo, token do MCP cifrado
   rich.js                 validação e normalização do texto rico (JSON do Tiptap)
+  lousa.js                Lousa pelo agente: monta elementos do Excalidraw, liga setas a formas e as mantém ligadas
   routes/                 uma rota por recurso: projects, columns, cards (com subtarefas), comments, whiteboard (Lousa)
 mcp.js                    servidor MCP (stdio, JSON-RPC 2.0) que usa a API HTTP
 scripts/
@@ -162,6 +163,7 @@ public/                   interface (arquivos estáticos, ES modules sem build)
     dnd.js                arrastar e soltar (tarefas e colunas)
     live.js               tempo real (SSE) e atualização periódica de reserva
     whiteboard.js         Lousa: abre o Excalidraw (baixado só na primeira vez), salva e recebe mudanças
+    lousa-agent.js        Lousa: encena as alterações do agente (MCP) com o cursor "Claude"
     login.js              login e saída
 src/tiptap-entry.js       ponto de entrada do pacote do Tiptap (npm run build)
 src/excalidraw-entry.js   ponto de entrada do pacote da Lousa (npm run build)
@@ -218,7 +220,8 @@ Tudo em `/api` e em JSON. Fora as rotas de autenticação e o health, todas exig
 | `PATCH /subtasks/:id` · `DELETE /subtasks/:id` | `{ title?, done? }` e exclusão. |
 | `GET /cards/:id/comments` · `POST /cards/:id/comments` | Lista e cria (`{ body, author }`). |
 | `DELETE /comments/:id` | Exclui um comentário. |
-| `GET /whiteboard` · `PUT /whiteboard` | Lousa: lê e grava a cena (`{ scene: { elements, appState, files } }`, até 25 MB; as outras rotas aceitam até 1 MB). Gravar emite `whiteboard.updated`. |
+| `GET /whiteboard` · `PUT /whiteboard` | Lousa: lê e grava a cena (`{ scene: { elements, appState, files }, base }`, até 25 MB; as outras rotas aceitam até 1 MB). As respostas trazem a revisão `rev`; um `PUT` com `base` anterior a uma alteração do agente recebe 409 (gravaria a cena sem ela). Gravar emite `whiteboard.updated`. |
+| `POST /whiteboard/elements` · `PATCH /whiteboard/elements` · `DELETE /whiteboard/elements` | Lousa pelo agente (MCP): cria elementos a partir de uma descrição simples (`{ elements: [{ type, x, y, width, height, text, start, end, points, ref, ... }] }`), edita (`{ changes: [{ id, ... }] }`) e apaga (`{ ids }`). Setas ligadas acompanham as formas. Emite `whiteboard.agent` com os elementos finais. |
 
 Erros voltam como `{ "error": "mensagem" }`, com status 400 (validação), 401, 404 ou 500.
 

@@ -2,10 +2,10 @@
 // A interface é JavaScript puro; este módulo só é baixado quando a Lousa é aberta.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Excalidraw, serializeAsJSON, restoreElements } from '@excalidraw/excalidraw';
+import { Excalidraw, serializeAsJSON, restoreElements, CaptureUpdateAction } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 
-export { serializeAsJSON, restoreElements };
+export { serializeAsJSON, restoreElements, CaptureUpdateAction };
 
 // Monta o editor em `el`; devolve a função que desmonta. onApi recebe a API imperativa do Excalidraw.
 export function mountExcalidraw(el, { initialData, onChange, onApi, langCode = 'pt-BR' }) {

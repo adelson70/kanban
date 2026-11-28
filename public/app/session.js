@@ -49,7 +49,7 @@ export async function api(method, url, body, retry = true) {
   if (res.status === 401) { showLogin('Sua sessão expirou. Entre de novo.'); throw new AuthError('não autenticado'); }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ? `Não foi possível concluir: ${err.error}.` : `Erro ${res.status} no servidor.`);
+    throw Object.assign(new Error(err.error ? `Não foi possível concluir: ${err.error}.` : `Erro ${res.status} no servidor.`), { status: res.status });
   }
   return res.status === 204 ? null : res.json();
 }
