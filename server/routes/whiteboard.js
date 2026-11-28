@@ -3,7 +3,7 @@
 // para o navegador mostrar o cursor do agente desenhando.
 import express from 'express';
 import { bad, HttpError } from '../http.js';
-import { addElements, updateElements, removeElements } from '../lousa.js';
+import { addElements, updateElements, removeElements, setBackground } from '../lousa.js';
 
 export const WHITEBOARD_PATH = '/api/whiteboard';
 const MAX_BYTES = 25 * 1024 * 1024; // imagens coladas vão dentro da cena (data URL)
@@ -55,4 +55,13 @@ export function whiteboardRoutes(app, { db, live }) {
   }));
   app.patch(`${WHITEBOARD_PATH}/elements`, agent('update', (scene, body) => updateElements(scene, body.changes)));
   app.delete(`${WHITEBOARD_PATH}/elements`, agent('delete', (scene, body) => removeElements(scene, body.ids)));
+  app.put(`${WHITEBOARD_PATH}/background`, (req, res) => {
+    const scene = read();
+    const appState = setBackground(scene, req.body?.color);
+    const out = write({ ...scene, appState });
+    agentRev = out.rev;
+    const background = appState.viewBackgroundColor;
+    live.emit(req, 'whiteboard.agent', null, { ...out, action: 'background', elements: [], removed: [], background });
+    res.json({ ...out, background });
+  });
 }

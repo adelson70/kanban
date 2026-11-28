@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -63,7 +63,7 @@ test('initialize e tools/list', async () => {
   assert.equal(init.result.serverInfo.name, 'kanban');
   mcp.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
   const names = (await rpc('tools/list')).result.tools.map((t) => t.name);
-  for (const n of ['listar_projetos', 'ver_quadro', 'ver_tarefa', 'criar_projeto', 'criar_tarefa', 'editar_tarefa', 'mover_tarefa', 'comentar', 'editar_subtarefa', 'ver_lousa', 'desenhar_na_lousa', 'editar_lousa', 'apagar_da_lousa']) assert.ok(names.includes(n), n);
+  for (const n of ['listar_projetos', 'ver_quadro', 'ver_tarefa', 'criar_projeto', 'criar_tarefa', 'editar_tarefa', 'mover_tarefa', 'comentar', 'editar_subtarefa', 'ver_lousa', 'desenhar_na_lousa', 'editar_lousa', 'apagar_da_lousa', 'fundo_da_lousa', 'exportar_lousa']) assert.ok(names.includes(n), n);
   assert.equal((await rpc('metodo/inexistente')).error.code, -32601);
 });
 
@@ -147,6 +147,21 @@ test('lousa: desenha, liga setas, edita, apaga', async () => {
   assert.match(v, new RegExp(`${ids.seta} seta .* liga — → ${ids.b}`));
   assert.match(await ok('apagar_da_lousa', { tudo: true }), /apagado/);
   assert.equal(await ok('ver_lousa'), 'Lousa vazia.');
+});
+
+test('lousa: fundo da tela e exportação para .excalidraw', async () => {
+  assert.match(await ok('fundo_da_lousa', { cor: 'amarelo' }), /#ffec99/);
+  assert.match((await call('fundo_da_lousa', { cor: 'furta-cor' })).text, /cor inválido/);
+  await ok('desenhar_na_lousa', { elementos: [{ tipo: 'retangulo', x: 0, y: 0, texto: 'oi' }] });
+  const file = path.join(dataDir, 'export');
+  assert.match(await ok('exportar_lousa', { arquivo: file }), /2 elemento\(s\).*export\.excalidraw/);
+  const out = JSON.parse(readFileSync(`${file}.excalidraw`, 'utf8'));
+  assert.equal(out.type, 'excalidraw');
+  assert.equal(out.appState.viewBackgroundColor, '#ffec99');
+  assert.equal(out.elements.length, 2);
+  assert.match((await call('exportar_lousa', { arquivo: file })).text, /já existe/);
+  await ok('exportar_lousa', { arquivo: file, sobrescrever: true });
+  await ok('apagar_da_lousa', { tudo: true });
 });
 
 test('token: fica cifrado no banco, sobrevive à troca de senha e pode ser revogado', async () => {

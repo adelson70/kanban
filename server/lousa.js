@@ -294,3 +294,8 @@ export function removeElements(scene, ids) {
   }
   return { elements: all.filter((e) => !gone.has(e.id)), changed: [...changed.values()].filter((e) => !gone.has(e.id)), removed: [...gone] };
 }
+
+// Cor de fundo do canvas (appState.viewBackgroundColor); devolve o appState novo
+export function setBackground(scene, value) {
+  return { ...(scene?.appState || {}), viewBackgroundColor: color(value, 'cor de fundo') };
+}

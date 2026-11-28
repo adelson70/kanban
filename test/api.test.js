@@ -438,5 +438,18 @@ test('lousa: elementos do agente avisam pelo tempo real e barram salvamento desa
     ['PATCH', { changes: [{ id: 'nada', x: 1 }] }], ['DELETE', { ids: ['nada'] }],
   ]) assert.equal((await req(method, '/whiteboard/elements', body)).status, 400, JSON.stringify(body));
   assert.equal((await req('POST', '/whiteboard/elements', { elements: [{ type: 'text', x: 0, y: 0, text: 'x' }] }, { auth: false })).status, 401);
+
+  // fundo da tela: grava no appState, avisa pelo tempo real e também barra salvamento desatualizado
+  const before = (await req('GET', '/whiteboard')).data.rev;
+  const bg = await req('PUT', '/whiteboard/background', { color: '#fffce8' });
+  assert.equal(bg.status, 200);
+  assert.equal(bg.data.background, '#fffce8');
+  const be = await ev.next('whiteboard.agent');
+  assert.equal(be.data.action, 'background');
+  assert.equal(be.data.background, '#fffce8');
+  assert.equal((await req('GET', '/whiteboard')).data.scene.appState.viewBackgroundColor, '#fffce8');
+  assert.equal((await req('PUT', '/whiteboard', { scene: { elements: [] }, base: before })).status, 409);
+  assert.equal((await req('PUT', '/whiteboard/background', { color: 'amarelo' })).status, 400);
+  assert.equal((await req('PUT', '/whiteboard/background', { color: '#fff' }, { auth: false })).status, 401);
   ev.close();
 });

@@ -1,10 +1,11 @@
 // Lousa: mostra o agente (MCP) trabalhando. Cada alteração dele chega pelo tempo real com os elementos finais;
-// aqui ela é encenada com o cursor "Claude" do próprio Excalidraw (colaborador remoto): vai até o lugar,
-// desenha a forma crescendo, a seta se estendendo, o texto sendo digitado, e some depois de um tempo parado.
+// aqui ela é encenada com cursores "Claude" do próprio Excalidraw (colaboradores remotos): vão até o lugar,
+// desenham a forma crescendo, a seta se estendendo, o texto sendo digitado, e somem depois de um tempo parados.
+// Pedidos com vários elementos são divididos entre até quatro cursores, que desenham ao mesmo tempo.
 // Nada disso entra no desfazer nem é salvo no meio: no fim fica a cena final e quem chamou salva.
 
-const CURSOR_ID = 'claude-agent';
-const COLOR = { background: '#D97757', stroke: '#D97757' };
+const CURSORS = [['Claude', '#D97757'], ['Claude 2', '#6A9BCC'], ['Claude 3', '#788C5D'], ['Claude 4', '#B0569B']]
+  .map(([username, c], i) => ({ id: i ? `claude-agent-${i + 1}` : 'claude-agent', username, color: { background: c, stroke: c } }));
 const IDLE_MS = 2500;
 const CANCEL = Symbol('cancelado');
 
@@ -28,7 +29,7 @@ export async function loadFonts(elements) {
 }
 
 export function createAgentPlayer() {
-  let ptr = null; // posição do cursor (coordenadas da cena)
+  const ptrs = new Map(); // posição de cada cursor (índice em CURSORS -> coordenadas da cena)
   let hideTimer = null;
 
   // Cena final do evento: elementos tocados (restaurados e com o texto medido de verdade) e removidos
@@ -62,7 +63,7 @@ export function createAgentPlayer() {
 
   // Aplica substituições (id -> elemento, ou null para tirar) sobre a cena atual, preservando o resto
   // (inclusive o que a pessoa estiver desenhando ao mesmo tempo)
-  function paint(a, lib, over, cursor) {
+  function paint(a, lib, over, cursors) {
     const out = [];
     const seen = new Set();
     for (const e of a.getSceneElementsIncludingDeleted()) {
@@ -73,22 +74,23 @@ export function createAgentPlayer() {
     }
     for (const [id, v] of over) if (v && !seen.has(id)) out.push(v);
     const scene = { elements: out, captureUpdate: lib.CaptureUpdateAction.NEVER };
-    if (cursor) scene.collaborators = collaborators(cursor);
+    if (cursors && ptrs.size) scene.collaborators = collaborators();
     a.updateScene(scene);
   }
 
-  const collaborators = (c) => new Map([[CURSOR_ID, {
-    id: CURSOR_ID, socketId: CURSOR_ID, username: 'Claude', color: COLOR,
-    pointer: { x: c.x, y: c.y, tool: 'pointer' }, button: c.button || 'up',
-  }]]);
+  const collaborators = () => new Map([...ptrs].map(([i, p]) => {
+    const c = CURSORS[i];
+    return [c.id, { id: c.id, socketId: c.id, username: c.username, color: c.color, pointer: { x: p.x, y: p.y, tool: 'pointer' }, button: p.button || 'up' }];
+  }));
 
   function hideLater(a) {
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => { try { a.updateScene({ collaborators: new Map() }); } catch { /* desmontada */ } }, IDLE_MS);
+    hideTimer = setTimeout(() => { ptrs.clear(); try { a.updateScene({ collaborators: new Map() }); } catch { /* desmontada */ } }, IDLE_MS);
   }
 
-  // Leva a vista até o elemento se ele estiver fora da tela
+  // Leva a vista até os elementos se algum estiver fora da tela
   async function reveal(a, els, cancelled) {
+    if (!els.length) return;
     const s = a.getAppState();
     const z = s.zoom.value;
     const left = -s.scrollX;
@@ -115,85 +117,105 @@ export function createAgentPlayer() {
   }
 
   // Encena um evento whiteboard.agent. `fast`: só aplica o resultado (fila grande ou movimento reduzido).
-  async function play(a, lib, d, { cancelled = () => false, fast = false } = {}) {
+  async function play(a, lib, d, { cancelled: outer = () => false, fast = false } = {}) {
     clearTimeout(hideTimer);
     const fin = await finalOf(a, lib, d);
-    if (cancelled()) throw CANCEL;
+    if (outer()) throw CANCEL;
     const before = new Map(a.getSceneElementsIncludingDeleted().map((e) => [e.id, e]));
     if (fast || reduced()) { paint(a, lib, fin); return; }
 
+    let failed = false; // um cursor falhou: os outros param também
+    const cancelled = () => failed || outer();
     const over = new Map();
-    const draw = (cursor) => paint(a, lib, over, cursor);
-    const moveTo = async (x, y) => {
-      if (!ptr) ptr = { x: x - 140, y: y - 90 };
-      const from = { ...ptr };
-      const ms = Math.min(700, Math.max(250, Math.hypot(x - from.x, y - from.y) * 0.9));
-      await tween(ms, cancelled, (k) => { ptr = { x: lerp(from.x, x, k), y: lerp(from.y, y, k) }; draw({ ...ptr }); });
+    // vários cursores animam ao mesmo tempo: junta os quadros num só desenho por frame
+    let queued = false;
+    const draw = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; if (!cancelled()) paint(a, lib, over, true); });
     };
+    const point = (i, p) => { ptrs.set(i, p); draw(); };
+    const moveTo = async (i, x, y) => {
+      if (!ptrs.has(i)) ptrs.set(i, { x: x - 140 + i * 60, y: y - 90 - i * 40 });
+      const from = { ...ptrs.get(i) };
+      const ms = Math.min(700, Math.max(250, Math.hypot(x - from.x, y - from.y) * 0.9));
+      await tween(ms, cancelled, (k) => point(i, { x: lerp(from.x, x, k), y: lerp(from.y, y, k) }));
+    };
+    const lift = (i) => { const p = ptrs.get(i); if (p) point(i, { x: p.x, y: p.y }); };
     const labelsOf = (el) => (el.boundElements || []).map((b) => b.type === 'text' && fin.get(b.id)).filter(Boolean);
     const isLabel = (e) => e.type === 'text' && e.containerId && fin.get(e.containerId);
 
-    async function type(t) {
+    // Divide os itens entre os cursores: cada um pega o próximo da fila quando termina o seu
+    async function crew(items, fn) {
+      const queue = [...items];
+      const n = Math.min(CURSORS.length, queue.length);
+      await Promise.all(Array.from({ length: n }, async (_, i) => {
+        try {
+          while (queue.length) { if (cancelled()) throw CANCEL; await fn(i, queue.shift()); }
+        } catch (e) { failed = true; throw e; }
+      }));
+    }
+
+    async function type(i, t) {
       const n = t.text.length;
-      await moveTo(t.x, t.y + t.height / 2);
+      await moveTo(i, t.x, t.y + t.height / 2);
       await tween(Math.min(1600, 40 * n), cancelled, (_k, raw) => {
         const k = Math.max(1, Math.ceil(n * raw));
         over.set(t.id, { ...t, text: t.text.slice(0, k), originalText: t.text.slice(0, k) });
-        ptr = { x: t.x + t.width * (k / n), y: t.y + t.height * 0.85 };
-        draw({ ...ptr });
+        point(i, { x: t.x + t.width * (k / n), y: t.y + t.height * 0.85 });
       });
       over.set(t.id, t);
     }
 
-    async function add(f) {
-      await reveal(a, [f], cancelled);
-      if (f.type === 'text') { await type(f); return; }
+    async function add(i, f) {
+      if (f.type === 'text') { await type(i, f); return; }
       if (f.points?.length > 1) {
         const pts = f.points;
-        const start = { x: f.x + pts[0][0], y: f.y + pts[0][1] };
-        await moveTo(start.x, start.y);
+        await moveTo(i, f.x + pts[0][0], f.y + pts[0][1]);
         // comprimento acumulado, para a ponta avançar em velocidade constante
         const acc = [0];
-        for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        for (let j = 1; j < pts.length; j++) acc.push(acc[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
         const total = acc[acc.length - 1] || 1;
         await tween(f.type === 'freedraw' ? 900 : 500, cancelled, (k) => {
           const L = total * k;
-          let i = 1;
-          while (i < pts.length - 1 && acc[i] < L) i++;
-          const seg = acc[i] - acc[i - 1] || 1;
-          const u = Math.min(1, Math.max(0, (L - acc[i - 1]) / seg));
-          const tip = [lerp(pts[i - 1][0], pts[i][0], u), lerp(pts[i - 1][1], pts[i][1], u)];
-          const part = [...pts.slice(0, i), tip];
+          let j = 1;
+          while (j < pts.length - 1 && acc[j] < L) j++;
+          const seg = acc[j] - acc[j - 1] || 1;
+          const u = Math.min(1, Math.max(0, (L - acc[j - 1]) / seg));
+          const tip = [lerp(pts[j - 1][0], pts[j][0], u), lerp(pts[j - 1][1], pts[j][1], u)];
+          const part = [...pts.slice(0, j), tip];
           const xs = part.map((p) => p[0]);
           const ys = part.map((p) => p[1]);
           over.set(f.id, { ...f, points: part, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys), ...(f.pressures && { pressures: [] }) });
-          ptr = { x: f.x + tip[0], y: f.y + tip[1], button: 'down' };
-          draw({ ...ptr });
+          point(i, { x: f.x + tip[0], y: f.y + tip[1], button: 'down' });
         });
       } else if (f.type === 'rectangle' || f.type === 'ellipse' || f.type === 'diamond') {
-        await moveTo(f.x, f.y);
+        await moveTo(i, f.x, f.y);
         await tween(550, cancelled, (k) => {
           const w = Math.max(1, f.width * k);
           const h = Math.max(1, f.height * k);
           over.set(f.id, { ...f, width: w, height: h });
-          ptr = { x: f.x + w, y: f.y + h, button: 'down' };
-          draw({ ...ptr });
+          point(i, { x: f.x + w, y: f.y + h, button: 'down' });
         });
       } else {
         const c = center(f);
-        await moveTo(c.x, c.y);
+        await moveTo(i, c.x, c.y);
       }
       over.set(f.id, f);
-      ptr = { x: ptr.x, y: ptr.y };
-      draw({ ...ptr });
-      for (const t of labelsOf(f)) if (!before.has(t.id)) await type(t);
+      lift(i);
+      for (const t of labelsOf(f)) if (!before.has(t.id)) await type(i, t);
     }
 
     if (d.action === 'add') {
       // formas que só ganharam ligações com setas novas: sem animação
       for (const [id, f] of fin) if (f && before.has(id)) over.set(id, f);
-      for (const [id, f] of fin) if (f && !before.has(id) && !isLabel(f)) await add(f);
-      for (const [id, f] of fin) if (f && !before.has(id) && isLabel(f) && !over.has(id)) await type(f);
+      const fresh = [...fin].filter(([id, f]) => f && !before.has(id)).map(([, f]) => f);
+      const top = fresh.filter((f) => !isLabel(f));
+      await reveal(a, top, cancelled);
+      // primeiro formas, textos e traços; depois as setas, que se ligam a eles
+      await crew(top.filter((f) => f.type !== 'arrow'), add);
+      await crew(top.filter((f) => f.type === 'arrow'), add);
+      await crew(fresh.filter((f) => isLabel(f) && !over.has(f.id)), type);
     } else if (d.action === 'update') {
       // tudo o que mudou se move junto (forma, rótulo e setas ligadas); o cursor segue a forma principal
       const changed = [...fin].filter(([, f]) => f);
@@ -202,43 +224,39 @@ export function createAgentPlayer() {
         const old = before.get(main.id) || main;
         await reveal(a, [old, main], cancelled);
         const c0 = center(old);
-        await moveTo(c0.x, c0.y);
+        await moveTo(0, c0.x, c0.y);
         await tween(500, cancelled, (k) => {
           for (const [id, f] of changed) {
             const o = before.get(id);
             if (!o) { if (k >= 1) over.set(id, f); continue; }
             const v = { ...f, x: lerp(o.x, f.x, k), y: lerp(o.y, f.y, k), width: lerp(o.width, f.width, k), height: lerp(o.height, f.height, k) };
-            if (f.points && o.points?.length === f.points.length) v.points = f.points.map((p, i) => [lerp(o.points[i][0], p[0], k), lerp(o.points[i][1], p[1], k)]);
+            if (f.points && o.points?.length === f.points.length) v.points = f.points.map((p, j) => [lerp(o.points[j][0], p[0], k), lerp(o.points[j][1], p[1], k)]);
             if (f.type === 'text' && k < 1) { v.text = o.text; v.originalText = o.originalText; }
             over.set(id, v);
           }
-          const m = over.get(main.id) || main;
-          const c = center(m);
-          ptr = { x: c.x, y: c.y, button: 'down' };
-          draw({ ...ptr });
+          const c = center(over.get(main.id) || main);
+          point(0, { x: c.x, y: c.y, button: 'down' });
         });
-        for (const [id, f] of changed) {
-          const o = before.get(id);
-          if (f.type === 'text' && (!o || o.text !== f.text)) await type(f);
-        }
+        await crew(changed.map(([id, f]) => [before.get(id), f]).filter(([o, f]) => f.type === 'text' && (!o || o.text !== f.text)).map(([, f]) => f), type);
       }
     } else if (d.action === 'delete') {
       for (const [id, f] of fin) if (f) over.set(id, f);
       const gone = d.removed.map((id) => before.get(id)).filter((e) => e && !(e.type === 'text' && e.containerId && d.removed.includes(e.containerId)));
-      for (const e of gone) {
-        await reveal(a, [e], cancelled);
+      await reveal(a, gone, cancelled);
+      await crew(gone, async (i, e) => {
         const c = center(e);
-        await moveTo(c.x, c.y);
+        await moveTo(i, c.x, c.y);
         const group = [e, ...d.removed.map((id) => before.get(id)).filter((t) => t?.containerId === e.id)];
         await tween(350, cancelled, (k) => {
           for (const g of group) over.set(g.id, { ...g, opacity: (g.opacity ?? 100) * (1 - k) });
-          ptr = { x: c.x, y: c.y, button: 'down' };
-          draw({ ...ptr });
+          point(i, { x: c.x, y: c.y, button: 'down' });
         });
         for (const g of group) over.set(g.id, null);
-      }
+        lift(i);
+      });
     }
-    paint(a, lib, fin, ptr ? { x: ptr.x, y: ptr.y } : null);
+    for (const i of ptrs.keys()) ptrs.set(i, { x: ptrs.get(i).x, y: ptrs.get(i).y });
+    paint(a, lib, fin, true);
   }
 
   return {
@@ -248,7 +266,7 @@ export function createAgentPlayer() {
       try { await play(a, lib, d, opts); } catch (e) { if (e !== CANCEL) throw e; }
     },
     idle: (a) => hideLater(a),
-    reset: () => { clearTimeout(hideTimer); ptr = null; },
+    reset: () => { clearTimeout(hideTimer); ptrs.clear(); },
     CANCEL,
   };
 }

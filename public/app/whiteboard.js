@@ -163,9 +163,15 @@ export async function lousaUpdated() {
     await loadFonts(data.scene.elements);
     if (seq !== lousa.seq || !lousa.api || lousa.timer || lousa.saving || agent.busy) return;
     lousa.api.updateScene({ elements: lib.restoreElements(data.scene.elements, null, { repairBindings: true, refreshDimensions: true }) });
+    if (data.scene.appState?.viewBackgroundColor) applyBackground(lousa.api, lib, data.scene.appState.viewBackgroundColor);
     lousa.rev = data.rev;
     lousa.saved = await serialize();
   } catch { /* fica com a cena atual; a próxima gravação vence */ }
+}
+
+// Cor de fundo do canvas, vinda do agente ou de outra aba
+function applyBackground(a, lib, color) {
+  if (color && a.getAppState().viewBackgroundColor !== color) a.updateScene({ appState: { viewBackgroundColor: color }, captureUpdate: lib.CaptureUpdateAction.NEVER });
 }
 
 // O agente (MCP) mudou a lousa: encena com o cursor dele, um evento por vez, e salva no fim
@@ -188,7 +194,8 @@ async function runAgent() {
       const d = agent.queue.shift();
       agent.current = d;
       // fila grande (aba estava oculta, por exemplo): aplica direto em vez de encenar tudo
-      await agent.player.play(a, lib, d, { cancelled, fast: agent.queue.length > 6 || document.visibilityState !== 'visible' });
+      if (d.action === 'background') applyBackground(a, lib, d.background);
+      else await agent.player.play(a, lib, d, { cancelled, fast: agent.queue.length > 6 || document.visibilityState !== 'visible' });
       if (cancelled()) return;
       agent.current = null;
       lousa.rev = Math.max(lousa.rev, d.rev);
@@ -216,7 +223,8 @@ function finishAgent() {
   return lousa.lib.then(async (lib) => {
     for (const d of pending) {
       if (lousa.api !== a) return;
-      await agent.player.apply(a, lib, d);
+      if (d.action === 'background') applyBackground(a, lib, d.background);
+      else await agent.player.apply(a, lib, d);
       lousa.rev = Math.max(lousa.rev, d.rev);
     }
   });

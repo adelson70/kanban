@@ -5,7 +5,8 @@
 //   KANBAN_URL   (ex.: http://localhost:8090)
 //   KANBAN_TOKEN (gerado no servidor com: docker exec kanban node scripts/token-mcp.js)
 import readline from 'node:readline';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ENV_FILE = fileURLToPath(new URL('.env', import.meta.url));
@@ -365,7 +366,7 @@ const tools = {
     run: async () => lousaText((await api('GET', '/whiteboard')).scene?.elements || []),
   },
   desenhar_na_lousa: {
-    description: 'Desenha na Lousa. Quem estiver com a Lousa aberta vê o cursor do Claude desenhando cada elemento, na ordem enviada. '
+    description: 'Desenha na Lousa. Quem estiver com a Lousa aberta vê os cursores do Claude desenhando: pedidos com vários elementos são divididos entre até 4 cursores (cada um com sua cor), que trabalham ao mesmo tempo, primeiro formas e textos, depois as setas. '
       + 'Formas (retangulo, elipse, losango) usam x, y (canto superior esquerdo), largura e altura (padrão 160×80) e aceitam texto como rótulo centralizado. '
       + 'texto: x, y e texto (\\n quebra linha). seta: de/para (id ou ref de forma/texto) liga e acompanha as formas; ou pontos [[x,y],...]. '
       + 'linha e desenho (traço livre): pontos absolutos. Use ref para ligar setas a formas criadas no mesmo pedido. Chame ver_lousa antes para não sobrepor.',
@@ -425,6 +426,35 @@ const tools = {
       return `${r.removed.length} elemento(s) apagado(s) da Lousa.`;
     },
   },
+  fundo_da_lousa: {
+    description: `Muda a cor de fundo da tela da Lousa (o canvas inteiro, não as formas): ${Object.keys(FUNDOS).join(', ')} (tons claros) ou #rrggbb. Quem estiver com a Lousa aberta vê a mudança na hora.`,
+    inputSchema: S({ cor: { type: 'string' } }, ['cor']),
+    run: async ({ cor }) => {
+      const r = await api('PUT', '/whiteboard/background', { color: pick(FUNDOS, cor, 'cor') });
+      return `Fundo da Lousa agora é ${r.background}.`;
+    },
+  },
+  exportar_lousa: {
+    description: 'Exporta a Lousa para um arquivo .excalidraw (abre no excalidraw.com ou em outro Excalidraw) na máquina onde o MCP roda. Caminho relativo parte da pasta atual do MCP; a extensão .excalidraw é acrescentada se faltar. Não sobrescreve um arquivo existente sem sobrescrever: true.',
+    inputSchema: S({ arquivo: { type: 'string', description: 'Caminho do arquivo' }, sobrescrever: { type: 'boolean' } }, ['arquivo']),
+    run: async ({ arquivo, sobrescrever }) => {
+      let file = path.resolve(String(arquivo).trim());
+      if (path.extname(file).toLowerCase() !== '.excalidraw') file += '.excalidraw';
+      const scene = (await api('GET', '/whiteboard')).scene || {};
+      const elements = (scene.elements || []).filter((e) => !e.isDeleted);
+      const used = new Set(elements.map((e) => e.fileId).filter(Boolean));
+      const files = Object.fromEntries(Object.entries(scene.files || {}).filter(([id]) => used.has(id)));
+      const appState = { viewBackgroundColor: scene.appState?.viewBackgroundColor || '#ffffff', gridSize: scene.appState?.gridSize ?? null };
+      const json = JSON.stringify({ type: 'excalidraw', version: 2, source: 'kanban', elements, appState, files }, null, 2);
+      try {
+        writeFileSync(file, json, { flag: sobrescrever ? 'w' : 'wx' });
+      } catch (e) {
+        if (e.code === 'EEXIST') throw new Error(`o arquivo já existe: ${file} (use sobrescrever: true)`);
+        throw new Error(`não foi possível gravar ${file}: ${e.message}`);
+      }
+      return `Lousa exportada (${elements.length} elemento(s)) para ${file}.`;
+    },
+  },
 };
 
 // ---------- Protocolo MCP (stdio: uma mensagem JSON por linha)
@@ -441,7 +471,7 @@ async function handle(msg) {
         protocolVersion: v,
         capabilities: { tools: {} },
         serverInfo: { name: 'kanban', version: '1.0.0' },
-        instructions: 'Kanban pessoal do usuário: projetos > colunas (A fazer, Em andamento, Em revisão, Concluído) > tarefas (cards) com subtarefas e comentários. Use listar_projetos e ver_quadro para achar ids. Há também a Lousa (whiteboard), independente dos projetos: ver_lousa, desenhar_na_lousa, editar_lousa e apagar_da_lousa.',
+        instructions: 'Kanban pessoal do usuário: projetos > colunas (A fazer, Em andamento, Em revisão, Concluído) > tarefas (cards) com subtarefas e comentários. Use listar_projetos e ver_quadro para achar ids. Há também a Lousa (whiteboard), independente dos projetos: ver_lousa, desenhar_na_lousa, editar_lousa, apagar_da_lousa, fundo_da_lousa e exportar_lousa.',
       } });
     }
     if (method === 'ping') return send({ id, result: {} });

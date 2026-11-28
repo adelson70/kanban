@@ -46,11 +46,12 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
 | DELETE | `/api/projects/:id` | server/routes/projects.js:30 | public/app/projects.js:65 |
 | GET | `/api/projects/:id/board` | server/routes/projects.js:37 | public/app/board.js:39, mcp:ver_quadro, mcp:buscar_tarefas, mcp:ver_tarefa, mcp:criar_projeto, mcp:criar_tarefa, mcp:editar_tarefa, mcp:mover_tarefa |
 | GET | `/api/projects/:id/search` | server/routes/projects.js:45 | public/app/toolbar.js:19, mcp:buscar_tarefas |
-| GET | `/api/whiteboard` | server/routes/whiteboard.js:24 | public/app/whiteboard.js:41, public/app/whiteboard.js:107, public/app/whiteboard.js:159, mcp:ver_lousa, mcp:apagar_da_lousa |
+| GET | `/api/whiteboard` | server/routes/whiteboard.js:24 | public/app/whiteboard.js:41, public/app/whiteboard.js:107, public/app/whiteboard.js:159, mcp:ver_lousa, mcp:apagar_da_lousa, mcp:exportar_lousa |
 | PUT | `/api/whiteboard` | server/routes/whiteboard.js:29 | public/app/whiteboard.js:65 |
 | POST | `/api/whiteboard/elements` | server/routes/whiteboard.js:50 | mcp:desenhar_na_lousa |
 | PATCH | `/api/whiteboard/elements` | server/routes/whiteboard.js:56 | mcp:editar_lousa |
 | DELETE | `/api/whiteboard/elements` | server/routes/whiteboard.js:57 | mcp:apagar_da_lousa |
+| PUT | `/api/whiteboard/background` | server/routes/whiteboard.js:58 | mcp:fundo_da_lousa |
 
 ## Eventos de tempo real (SSE, `GET /api/events`)
 
@@ -73,30 +74,32 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
 | `project.updated` | server/routes/projects.js:26 | public/app/live.js:119 |
 | `project.deleted` | server/routes/projects.js:33 | public/app/live.js:125 |
 | `whiteboard.updated` | server/routes/whiteboard.js:37 | public/app/live.js:137 |
-| `whiteboard.agent` | server/routes/whiteboard.js:47 | public/app/live.js:140 |
+| `whiteboard.agent` | server/routes/whiteboard.js:47, server/routes/whiteboard.js:64 | public/app/live.js:140 |
 
 ## Ferramentas do MCP (`mcp.js`)
 
 | Ferramenta | Definida em | Rotas usadas (direto ou por ajudante) | Descrição |
 | --- | --- | --- | --- |
-| `listar_projetos` | mcp.js:225 | GET `/api/projects` | Lista os projetos do kanban (id e nome) |
-| `ver_quadro` | mcp.js:230 | GET `/api/projects`, GET `/api/projects/:id/board` | Mostra o quadro de um projeto: colunas e tarefas com prioridade, prazo, progresso das subtarefas e nº de comentários |
-| `buscar_tarefas` | mcp.js:235 | GET `/api/projects`, GET `/api/projects/:id/board`, GET `/api/projects/:id/search` | Busca tarefas de um projeto pelo título, descrição ou subtarefas |
-| `ver_tarefa` | mcp.js:245 | GET `/api/cards/:id`, GET `/api/cards/:id/comments`, GET `/api/projects`, GET `/api/projects/:id/board` | Detalhes de uma tarefa: projeto, coluna, descrição, subtarefas (com ids) e comentários |
-| `criar_projeto` | mcp.js:250 | POST `/api/projects`, GET `/api/projects/:id/board` | Cria um projeto (já vem com as colunas A fazer, Em andamento, Em revisão e Concluído) |
-| `renomear_projeto` | mcp.js:255 | GET `/api/projects`, PATCH `/api/projects/:id` | Renomeia um projeto |
-| `criar_coluna` | mcp.js:263 | POST `/api/columns`, GET `/api/projects` | Cria uma coluna no fim do quadro de um projeto |
-| `renomear_coluna` | mcp.js:271 | PATCH `/api/columns/:id` | Renomeia uma coluna |
-| `criar_tarefa` | mcp.js:279 | POST `/api/cards`, GET `/api/cards/:id`, PATCH `/api/cards/:id`, POST `/api/cards/:id/subtasks`, GET `/api/cards/:id/comments`, GET `/api/projects`, GET `/api/projects/:id/board` | Cria uma tarefa (card) num projeto, no fim da coluna escolhida (padrão: a primeira coluna) |
-| `editar_tarefa` | mcp.js:304 | GET `/api/cards/:id`, PATCH `/api/cards/:id`, GET `/api/cards/:id/comments`, GET `/api/projects`, GET `/api/projects/:id/board` | Edita título, descrição, prioridade e/ou prazo de uma tarefa |
-| `mover_tarefa` | mcp.js:319 | GET `/api/cards/:id`, PUT `/api/columns/:id/cards`, GET `/api/projects`, GET `/api/projects/:id/board` | Move uma tarefa para outra coluna do mesmo projeto (ex.: "Em andamento", "Concluído") ou muda a posição dela |
-| `adicionar_subtarefa` | mcp.js:335 | POST `/api/cards/:id/subtasks` | Adiciona uma subtarefa (item de checklist) a uma tarefa |
-| `editar_subtarefa` | mcp.js:344 | PATCH `/api/subtasks/:id` | Renomeia uma subtarefa e/ou marca como concluída ou pendente |
-| `comentar` | mcp.js:354 | POST `/api/cards/:id/comments` | Escreve um comentário numa tarefa |
-| `ver_lousa` | mcp.js:362 | GET `/api/whiteboard` | Mostra a Lousa (whiteboard Excalidraw): cada elemento com id, tipo, posição, tamanho, texto, cores e ligações das setas, e a área ocupada (para posicionar coisas novas sem sobrepor) |
-| `desenhar_na_lousa` | mcp.js:367 | POST `/api/whiteboard/elements` | Desenha na Lousa |
-| `editar_lousa` | mcp.js:397 | PATCH `/api/whiteboard/elements` | Edita elementos da Lousa pelo id (veja ver_lousa): mover (x, y), redimensionar formas (largura, altura), trocar texto/rótulo ("" tira o rótulo de uma forma), cores, preenchimento, traço, espessura, tamanho_fonte ou pontos |
-| `apagar_da_lousa` | mcp.js:416 | GET `/api/whiteboard`, DELETE `/api/whiteboard/elements` | Apaga elementos da Lousa pelo id (o rótulo vai junto; setas ligadas ficam soltas). tudo: true limpa a Lousa inteira |
+| `listar_projetos` | mcp.js:226 | GET `/api/projects` | Lista os projetos do kanban (id e nome) |
+| `ver_quadro` | mcp.js:231 | GET `/api/projects`, GET `/api/projects/:id/board` | Mostra o quadro de um projeto: colunas e tarefas com prioridade, prazo, progresso das subtarefas e nº de comentários |
+| `buscar_tarefas` | mcp.js:236 | GET `/api/projects`, GET `/api/projects/:id/board`, GET `/api/projects/:id/search` | Busca tarefas de um projeto pelo título, descrição ou subtarefas |
+| `ver_tarefa` | mcp.js:246 | GET `/api/cards/:id`, GET `/api/cards/:id/comments`, GET `/api/projects`, GET `/api/projects/:id/board` | Detalhes de uma tarefa: projeto, coluna, descrição, subtarefas (com ids) e comentários |
+| `criar_projeto` | mcp.js:251 | POST `/api/projects`, GET `/api/projects/:id/board` | Cria um projeto (já vem com as colunas A fazer, Em andamento, Em revisão e Concluído) |
+| `renomear_projeto` | mcp.js:256 | GET `/api/projects`, PATCH `/api/projects/:id` | Renomeia um projeto |
+| `criar_coluna` | mcp.js:264 | POST `/api/columns`, GET `/api/projects` | Cria uma coluna no fim do quadro de um projeto |
+| `renomear_coluna` | mcp.js:272 | PATCH `/api/columns/:id` | Renomeia uma coluna |
+| `criar_tarefa` | mcp.js:280 | POST `/api/cards`, GET `/api/cards/:id`, PATCH `/api/cards/:id`, POST `/api/cards/:id/subtasks`, GET `/api/cards/:id/comments`, GET `/api/projects`, GET `/api/projects/:id/board` | Cria uma tarefa (card) num projeto, no fim da coluna escolhida (padrão: a primeira coluna) |
+| `editar_tarefa` | mcp.js:305 | GET `/api/cards/:id`, PATCH `/api/cards/:id`, GET `/api/cards/:id/comments`, GET `/api/projects`, GET `/api/projects/:id/board` | Edita título, descrição, prioridade e/ou prazo de uma tarefa |
+| `mover_tarefa` | mcp.js:320 | GET `/api/cards/:id`, PUT `/api/columns/:id/cards`, GET `/api/projects`, GET `/api/projects/:id/board` | Move uma tarefa para outra coluna do mesmo projeto (ex.: "Em andamento", "Concluído") ou muda a posição dela |
+| `adicionar_subtarefa` | mcp.js:336 | POST `/api/cards/:id/subtasks` | Adiciona uma subtarefa (item de checklist) a uma tarefa |
+| `editar_subtarefa` | mcp.js:345 | PATCH `/api/subtasks/:id` | Renomeia uma subtarefa e/ou marca como concluída ou pendente |
+| `comentar` | mcp.js:355 | POST `/api/cards/:id/comments` | Escreve um comentário numa tarefa |
+| `ver_lousa` | mcp.js:363 | GET `/api/whiteboard` | Mostra a Lousa (whiteboard Excalidraw): cada elemento com id, tipo, posição, tamanho, texto, cores e ligações das setas, e a área ocupada (para posicionar coisas novas sem sobrepor) |
+| `desenhar_na_lousa` | mcp.js:368 | POST `/api/whiteboard/elements` | Desenha na Lousa |
+| `editar_lousa` | mcp.js:398 | PATCH `/api/whiteboard/elements` | Edita elementos da Lousa pelo id (veja ver_lousa): mover (x, y), redimensionar formas (largura, altura), trocar texto/rótulo ("" tira o rótulo de uma forma), cores, preenchimento, traço, espessura, tamanho_fonte ou pontos |
+| `apagar_da_lousa` | mcp.js:417 | GET `/api/whiteboard`, DELETE `/api/whiteboard/elements` | Apaga elementos da Lousa pelo id (o rótulo vai junto; setas ligadas ficam soltas). tudo: true limpa a Lousa inteira |
+| `fundo_da_lousa` | mcp.js:429 | PUT `/api/whiteboard/background` |  |
+| `exportar_lousa` | mcp.js:437 | GET `/api/whiteboard` | Exporta a Lousa para um arquivo .excalidraw (abre no excalidraw.com ou em outro Excalidraw) na máquina onde o MCP roda |
 
 ## Tabelas
 
@@ -114,8 +117,8 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
 
 ### raiz
 
-- **mcp.js** (474 linhas) — Servidor MCP do kanban (stdio, JSON-RPC 2.0, sem dependências). Fala com a API HTTP do kanban, então usa a mesma validação do app. Configuração: variáveis de ambiente ou o arquivo .env ao lado deste arquivo (o ambiente tem prioridade):
-  - `richToText():55`, `textToRich():70`
+- **mcp.js** (504 linhas) — Servidor MCP do kanban (stdio, JSON-RPC 2.0, sem dependências). Fala com a API HTTP do kanban, então usa a mesma validação do app. Configuração: variáveis de ambiente ou o arquivo .env ao lado deste arquivo (o ambiente tem prioridade):
+  - `richToText():56`, `textToRich():71`
 - **server.js** (57 linhas) — Ponto de entrada: configuração, montagem do app Express e ciclo de vida do processo. A lógica fica em server/ (banco, HTTP, consultas, tempo real, autenticação e rotas por recurso)
 
 ### public/
@@ -139,8 +142,8 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
   - `live:18`, `stopLive():19`, `connectLive():25`, `readLive():53`, `receiveLive():78`, `liveBusy():91`, `flushLive():96`, `resyncLive():104`, `projectItem:108`, `columnEl:109`, `applyLive():111`, `init():250`
 - **public/app/login.js** (86 linhas) — Tela de login e saída
   - `loginEl:11`, `showLogin():12`, `logout():70`, `init():82`
-- **public/app/lousa-agent.js** (254 linhas) — Lousa: mostra o agente (MCP) trabalhando. Cada alteração dele chega pelo tempo real com os elementos finais; aqui ela é encenada com o cursor "Claude" do próprio Excalidraw (colaborador remoto): vai até o lugar, desenha a forma crescendo, a seta se estendendo, o texto sendo digitado, e some depois de um tempo parado. Nada disso entra no desfazer nem é salvo no meio: no fim fica a cena final e quem chamou salva
-  - `loadFonts():21`, `createAgentPlayer():30`
+- **public/app/lousa-agent.js** (272 linhas) — Lousa: mostra o agente (MCP) trabalhando. Cada alteração dele chega pelo tempo real com os elementos finais; aqui ela é encenada com cursores "Claude" do próprio Excalidraw (colaboradores remotos): vão até o lugar, desenham a forma crescendo, a seta se estendendo, o texto sendo digitado, e somem depois de um tempo parados. Pedidos com vários elementos são divididos entre até quatro cursores, que desenham ao mesmo tempo. Nada disso entra no desfazer nem é salvo no meio: no fim fica a cena final e quem chamou salva
+  - `loadFonts():22`, `createAgentPlayer():31`
 - **public/app/main.js** (43 linhas) — Ponto de entrada da interface: liga os módulos na ordem e abre a sessão
   - `startApp():15`
 - **public/app/motion.js** (102 linhas) — Movimento: FLIP, entradas e saídas, tarefa viajando entre colunas
@@ -157,8 +160,8 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
   - `PRIORITIES:4`, `PRIO_LABEL:10`, `SUBTASK_PREVIEW:11`, `COLUMN_PAGE:12`, `columnLimit:13`, `$:15`, `boardEl:16`, `state:17`, `appEl:28`, `columns:30`, `findCard():31`, `replaceCard():38`, `isOverdue:42`, `activeFilterCount:43`, `matches():44`, `prioPill():49`
 - **public/app/toolbar.js** (71 linhas) — Topo (busca e botão Novo) e cabeçalho do projeto
   - `searchEl:11`, `searchSeq:12`, `runSearch():14`, `searchTimer:26`, `renderHeader():28`, `clearFilters():37`, `init():47`
-- **public/app/whiteboard.js** (232 linhas) — Lousa: whiteboard (Excalidraw) para esboçar ideias, sem vínculo com projetos ou tarefas. O pacote do Excalidraw (React incluso) só é baixado na primeira abertura. A cena é salva sozinha pouco depois de cada mudança; outra aba ou aparelho que salvar avisa pelo tempo real
-  - `isLousaOpen:20`, `openLousa():99`, `closeLousa():140`, `lousaUpdated():155`, `lousaAgent():173`, `init():225`
+- **public/app/whiteboard.js** (240 linhas) — Lousa: whiteboard (Excalidraw) para esboçar ideias, sem vínculo com projetos ou tarefas. O pacote do Excalidraw (React incluso) só é baixado na primeira abertura. A cena é salva sozinha pouco depois de cada mudança; outra aba ou aparelho que salvar avisa pelo tempo real
+  - `isLousaOpen:20`, `openLousa():99`, `closeLousa():140`, `lousaUpdated():155`, `lousaAgent():179`, `init():233`
 
 ### scripts/
 
@@ -176,8 +179,8 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
   - `openDb():7`, `seedColumns():92`, `transaction:97`
 - **server/http.js** (40 linhas) — Utilitários HTTP: erros, validação de entrada, resposta JSON compactada e cabeçalhos de segurança
   - `PRIORITIES:4`, `str:5`, `isDate:6`, `HttpError:8`, `bad:9`, `notFound:10`, `intId:11`, `sendJson():14`, `securityHeaders():23`, `apiNotFound:33`, `errorHandler():36`
-- **server/lousa.js** (296 linhas) — Elementos da Lousa criados e editados pela API (usada pelo MCP): monta elementos do Excalidraw a partir de uma descrição simples, liga setas a formas e mantém as ligações quando algo muda de lugar. O tamanho dos textos é estimado aqui; o navegador que estiver com a Lousa aberta mede de verdade e regrava
-  - `TYPES:7`, `sceneIndex():134`, `addElements():141`, `updateElements():201`, `removeElements():274`
+- **server/lousa.js** (301 linhas) — Elementos da Lousa criados e editados pela API (usada pelo MCP): monta elementos do Excalidraw a partir de uma descrição simples, liga setas a formas e mantém as ligações quando algo muda de lugar. O tamanho dos textos é estimado aqui; o navegador que estiver com a Lousa aberta mede de verdade e regrava
+  - `TYPES:7`, `sceneIndex():134`, `addElements():141`, `updateElements():201`, `removeElements():274`, `setBackground():299`
 - **server/queries.js** (70 linhas) — Consultas compartilhadas pelas rotas e formato dos cards nas respostas
   - `createQueries():14`
 - **server/realtime.js** (46 linhas) — Tempo real (SSE): cada alteração feita pela API (app ou MCP) vira um evento para os navegadores conectados. Um processo só, então basta memória. Os últimos eventos ficam guardados para a retomada via Last-Event-ID
@@ -195,7 +198,7 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
   - `commentRoutes():5`
 - **server/routes/projects.js** (52 linhas) — Projetos: listar, criar (com colunas padrão), renomear, excluir, quadro e busca
   - `projectRoutes():5`
-- **server/routes/whiteboard.js** (58 linhas) — Lousa: uma cena do Excalidraw, independente de projetos e tarefas. Guardada inteira (JSON) a cada salvamento. O MCP desenha por /api/whiteboard/elements; cada alteração dele vai pelo tempo real com os elementos tocados, para o navegador mostrar o cursor do agente desenhando
+- **server/routes/whiteboard.js** (67 linhas) — Lousa: uma cena do Excalidraw, independente de projetos e tarefas. Guardada inteira (JSON) a cada salvamento. O MCP desenha por /api/whiteboard/elements; cada alteração dele vai pelo tempo real com os elementos tocados, para o navegador mostrar o cursor do agente desenhando
   - `WHITEBOARD_PATH:8`, `whiteboardRoutes():11`
 
 ### src/
@@ -207,8 +210,8 @@ Chamada por: arquivo da interface que chama `api()` ou ferramenta do MCP (`mcp:n
 
 ### test/
 
-- **test/api.test.js** (442 linhas) — Testes de integração da API (node:test, sem dependências). Sobe o servidor com banco temporário
+- **test/api.test.js** (455 linhas) — Testes de integração da API (node:test, sem dependências). Sobe o servidor com banco temporário
 - **test/drafts.test.js** (58 linhas) — Testes do módulo de rascunhos (public/drafts.js) com um localStorage simulado
 - **test/mapa.test.js** (10 linhas) — O MAP.md é gerado do código (scripts/mapa.js); este teste falha se ele ficou para trás
-- **test/mcp.test.js** (184 linhas) — Testes do servidor MCP: sobe a API com banco temporário e conversa com o mcp.js pelo stdio
+- **test/mcp.test.js** (199 linhas) — Testes do servidor MCP: sobe a API com banco temporário e conversa com o mcp.js pelo stdio
 - **test/stress.mjs** (93 linhas) — Teste de estresse da API (sem dependências). NÃO rodar contra produção: cria muitos dados. Uso: STRESS_URL=http://127.0.0.1:8091 STRESS_USER=admin STRESS_PASS_FILE=/caminho node test/stress.mjs
